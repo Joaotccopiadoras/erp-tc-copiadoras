@@ -5,6 +5,7 @@ import { Button } from "@/shared/components/ui/button";
 import type { RequisicaoDemanda } from "@/entities/requisicao";
 import { AbrirOsrForm } from "@/features/osr-abrir-ordem";
 import { OsrPainel } from "@/widgets/osr-painel";
+import { OsrGradeFinalizadas } from "@/widgets/osr-grade-finalizadas";
 import { DemandasRequisicao } from "@/widgets/osr-demandas-requisicao";
 import { OsrDetalhe } from "@/widgets/osr-detalhe-ordem";
 import { HistoricoAtivo } from "@/widgets/osr-historico-ativo";
@@ -22,6 +23,8 @@ export default function RecondicionamentoPage() {
   const [abrindo, setAbrindo] = useState<{ requisicao: RequisicaoDemanda | null } | null>(null);
   const [ordemAbertaId, setOrdemAbertaId] = useState<string | null>(null);
   const [ativoSelecionadoId, setAtivoSelecionadoId] = useState<string | null>(null);
+  /** Painel: grade paginada de concluídas/canceladas no lugar do Kanban. */
+  const [verFinalizadas, setVerFinalizadas] = useState(false);
 
   return (
     <AppLayout>
@@ -43,6 +46,7 @@ export default function RecondicionamentoPage() {
                   onClick={() => {
                     setAba(a.id);
                     setAbrindo(null);
+                    setVerFinalizadas(false);
                   }}
                   className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors flex items-center gap-2 ${
                     aba === a.id && !abrindo ? `bg-white shadow-sm ${a.cor}` : "text-slate-600"
@@ -70,11 +74,14 @@ export default function RecondicionamentoPage() {
             onCriada={(id) => {
               setAbrindo(null);
               setAba("painel");
+              setVerFinalizadas(false);
               setOrdemAbertaId(id);
             }}
           />
+        ) : aba === "painel" && verFinalizadas ? (
+          <OsrGradeFinalizadas onAbrirOrdem={setOrdemAbertaId} onVoltar={() => setVerFinalizadas(false)} />
         ) : aba === "painel" ? (
-          <OsrPainel onAbrirOrdem={setOrdemAbertaId} />
+          <OsrPainel onAbrirOrdem={setOrdemAbertaId} onVisualizarConcluidas={() => setVerFinalizadas(true)} />
         ) : aba === "demandas" ? (
           <DemandasRequisicao onAbrirOsr={(requisicao) => setAbrindo({ requisicao })} />
         ) : (

@@ -11,6 +11,8 @@
 ## Padrões de Interface e Performance
 - Nunca usar `<select>` nativo longo para clientes, produtos, equipamentos ou unidades; reutilizar os modais pesquisáveis paginados (limite de 15 registros por página).
 - Exportações pesadas de PDF e planilhas devem continuar delegadas ao servidor externo (n8n/Gotenberg).
+- Menus e overlays sempre opacos (`Select`, `Popover`, `DropdownMenu`, `Dialog`, `Sheet`, `AlertDialog`, `Tooltip`): fundo sólido explícito (`bg-white`), borda (`border-slate-200`), sombra (`shadow-lg`) e escala de z-index única, sem vazamento de elementos de fundo. Overlays de tela (Dialog, Sheet, AlertDialog, painéis laterais próprios) usam `z-[10000]`; flutuantes (Select, Popover, DropdownMenu, Tooltip, HoverCard, ContextMenu) usam `z-[100000]`, acima dos modais pesquisáveis (`z-[99999]`). Os componentes de `src/shared/components/ui/` já aplicam isso: não repetir `bg-white z-[99999]` nas chamadas.
+- Colunas "Concluído" / "Concluída" em Kanbans carregam inicialmente apenas a contagem (`count: 'exact', head: true`), em estado colapsado com botão de visualização. Ao clicar, abrem uma grade ampla paginada no servidor (15 registros por página) com busca direta no servidor. Padrão aplicado na OSR e a seguir na OSG.
 
 ## Segurança e Supabase (Multi-Tenant)
 - Autenticação exclusivamente por e-mail corporativo real no Supabase Auth.

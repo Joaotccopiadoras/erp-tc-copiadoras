@@ -6,8 +6,17 @@ import {
   OSR_ITEM_STATUS_CLASSES,
   OSR_PRIORIDADE_CLASSES,
   OSR_STATUS_CLASSES,
+  PROPRIEDADE_CARCACA_LABEL,
 } from "../model/status";
-import type { OsrAtivo, OsrAtivoStatus, OsrItemStatus, OsrPrioridade, OsrStatus, TipoItem } from "../model/types";
+import type {
+  OsrAtivo,
+  OsrAtivoStatus,
+  OsrItemStatus,
+  OsrPrioridade,
+  OsrStatus,
+  PropriedadeCarcaca,
+  TipoItem,
+} from "../model/types";
 
 const base = "inline-flex items-center text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border whitespace-nowrap";
 
@@ -32,6 +41,16 @@ export function OsrPrioridadeBadge({ prioridade }: { prioridade: OsrPrioridade }
 export function TipoItemBadge({ tipo }: { tipo: TipoItem }) {
   const cor = tipo === "Peça" ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-sky-50 text-sky-700 border-sky-200";
   return <span className={`${base} ${cor}`}>{tipo}</span>;
+}
+
+export function PropriedadeCarcacaBadge({ propriedade }: { propriedade: PropriedadeCarcaca }) {
+  const cor =
+    propriedade === "CLIENTE" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-slate-50 text-slate-600 border-slate-200";
+  return (
+    <span className={`${base} ${cor}`} title="Propriedade da carcaça">
+      Carcaça {PROPRIEDADE_CARCACA_LABEL[propriedade].toLowerCase()}
+    </span>
+  );
 }
 
 /** Carcaça marcada sem condições para novos recondicionamentos (não exibe se já descartada). */

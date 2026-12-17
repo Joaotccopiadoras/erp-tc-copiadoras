@@ -1,4 +1,12 @@
-import type { OrigemCarcaca, OsrAtivo, OsrDefeito, OsrPrioridade, PrimeiroRecondicionamento, TipoItem } from "@/entities/osr";
+import type {
+  OrigemCarcaca,
+  OsrAtivo,
+  OsrDefeito,
+  OsrPrioridade,
+  PrimeiroRecondicionamento,
+  PropriedadeCarcaca,
+  TipoItem,
+} from "@/entities/osr";
 import type { ProdutoResumo } from "@/entities/produto";
 import type { ClienteResumo } from "@/entities/cliente";
 
@@ -21,6 +29,8 @@ export interface ItemRascunho {
   produto: ProdutoResumo | null;
   descricao: string;
   origemCarcaca: OrigemCarcaca;
+  /** Dono da carcaça; independente do cliente de origem. */
+  propriedadeCarcaca: PropriedadeCarcaca;
   numeroSerieOriginal: string;
   patrimonio: string;
   defeito: OsrDefeito | null;
@@ -48,6 +58,7 @@ export function novoItemRascunho(parcial: Partial<ItemRascunho> = {}): ItemRascu
     produto: null,
     descricao: "",
     origemCarcaca: "OR",
+    propriedadeCarcaca: "EMPRESA",
     numeroSerieOriginal: "",
     patrimonio: "",
     defeito: null,
@@ -70,4 +81,12 @@ export function resolverClienteOrigem(item: ItemRascunho, clienteCabecalhoId: st
     case "cliente":
       return item.clienteOrigem.cliente.id;
   }
+}
+
+/** Prévia do trecho variável do nº de série: sigla do técnico + código do cliente + MMAA (fuso de Belém). */
+export function prefixoSeriePrevia(siglaTecnico: string | null | undefined, codigoCliente: number | null | undefined): string {
+  const mmaa = new Intl.DateTimeFormat("pt-BR", { month: "2-digit", year: "2-digit", timeZone: "America/Belem" })
+    .format(new Date())
+    .replace("/", "");
+  return `${siglaTecnico ?? "??"}${String(codigoCliente ?? 0).padStart(4, "0")}${mmaa}`;
 }

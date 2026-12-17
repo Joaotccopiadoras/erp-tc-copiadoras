@@ -5,10 +5,28 @@ import type {
   OsrPrioridade,
   OsrStatus,
   PrimeiroRecondicionamento,
+  PropriedadeCarcaca,
   TipoItem,
 } from "./types";
 
 export const OSR_STATUS_PAINEL: OsrStatus[] = ["Pendente", "Em Andamento", "Concluída"];
+
+/** Status em que a OSR ainda pode ser editada ou cancelada. */
+export const OSR_STATUS_ABERTOS: OsrStatus[] = ["Pendente", "Em Andamento"];
+
+export function ordemAberta(status: OsrStatus): boolean {
+  return OSR_STATUS_ABERTOS.includes(status);
+}
+
+export const PROPRIEDADES_CARCACA: PropriedadeCarcaca[] = ["EMPRESA", "CLIENTE"];
+
+export const PROPRIEDADE_CARCACA_LABEL: Record<PropriedadeCarcaca, string> = {
+  EMPRESA: "Da empresa",
+  CLIENTE: "Do cliente",
+};
+
+/** Mínimo de caracteres do motivo de cancelamento (igual ao CHECK do banco). */
+export const MIN_MOTIVO_CANCELAMENTO = 5;
 
 export const OSR_PRIORIDADES: OsrPrioridade[] = ["Baixa", "Normal", "Urgente", "Emergência"];
 

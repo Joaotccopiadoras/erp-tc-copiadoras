@@ -1,6 +1,51 @@
 import { db, sanitizarTermoBusca } from "@/shared/lib/supabase/db";
 import type { BuscaPaginada } from "@/shared/hooks/usePaginatedSearch";
-import type { OsrOrdem, OsrOrdemDetalhe, OsrOrdemResumo, OsrStatus } from "../model/types";
+import type { OsrOrdem, OsrOrdemBusca, OsrOrdemDetalhe, OsrOrdemResumo, OsrStatus } from "../model/types";
+
+/** Contagem leve (HEAD + count exato, sem trafegar linhas) — usada nas colunas colapsadas. */
+export async function contarOrdensPorStatus(status: OsrStatus): Promise<number> {
+  const { count, error } = await db.from("osr_ordens").select("id", { count: "exact", head: true }).eq("status", status);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export interface FiltrosOrdensFinalizadas {
+  incluirCanceladas: boolean;
+  /** AAAA-MM-DD (inclusive). */
+  de: string;
+  /** AAAA-MM-DD (inclusive). */
+  ate: string;
+}
+
+/**
+ * Grade de OSR concluídas (e opcionalmente canceladas), paginada no servidor.
+ * Busca direta por nº da OSR, cliente, técnico ou nº de série (view vw_osr_ordens_busca).
+ */
+export function buscarOrdensFinalizadas(filtros: FiltrosOrdensFinalizadas): BuscaPaginada<OsrOrdemBusca> {
+  return async ({ termo, from, to }) => {
+    let q = db
+      .from("vw_osr_ordens_busca")
+      .select(
+        "id, numero_osr, status, prioridade, origem, cliente_id, tecnico_id, data_abertura, data_conclusao, cancelado_em, motivo_cancelamento, data_finalizacao, cliente_codigo, cliente_nome, tecnico_nome, tecnico_sigla, total_itens",
+        { count: "exact" },
+      )
+      .in("status", filtros.incluirCanceladas ? ["Concluída", "Cancelada"] : ["Concluída"])
+      .order("data_finalizacao", { ascending: false })
+      .order("numero_osr", { ascending: false })
+      .range(from, to);
+
+    // Período no fuso de Belém (mesmo usado no nº de série)
+    if (filtros.de) q = q.gte("data_finalizacao", `${filtros.de}T00:00:00-03:00`);
+    if (filtros.ate) q = q.lte("data_finalizacao", `${filtros.ate}T23:59:59.999-03:00`);
+
+    const t = sanitizarTermoBusca(termo).toLowerCase();
+    if (t) q = q.ilike("texto_busca", `%${t}%`);
+
+    const { data, count, error } = await q;
+    if (error) throw error;
+    return { rows: (data ?? []) as OsrOrdemBusca[], total: count ?? 0 };
+  };
+}
 
 const CLIENTE = "id, nome_fantasia, razao_social, codigo_sequencial";
 

@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, ClipboardList, Clock, HardHat, Loader2, X } from "lucide-react";
+import { Ban, Building2, ClipboardList, Clock, HardHat, Loader2, Pencil, Plus, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { formatarData, formatarDataHora, formatarMoeda } from "@/shared/lib/format";
 import {
@@ -9,6 +9,7 @@ import {
   OsrItemStatusBadge,
   OsrPrioridadeBadge,
   OsrStatusBadge,
+  PropriedadeCarcacaBadge,
   ReincidenciaBadge,
   SemCondicoesBadge,
   TipoItemBadge,
@@ -16,9 +17,13 @@ import {
   buscarReincidencia,
   descricaoAtivo,
   formatarNumeroOsr,
+  ordemAberta,
 } from "@/entities/osr";
 import { AcoesItem, AcoesOrdem } from "@/features/osr-alterar-status";
 import { GerarNumeroSerieButton } from "@/features/osr-gerar-numero-serie";
+import { AdicionarItensOsr } from "@/features/osr-abrir-ordem";
+import { EditarCabecalhoOsr, EditarItemPendente, RemoverItemButton } from "@/features/osr-editar-ordem";
+import { CancelarOsrDialog } from "@/features/osr-cancelar-ordem";
 
 interface Props {
   ordemId: string;
@@ -28,6 +33,9 @@ interface Props {
 
 /** Painel lateral com os dados da OSR, itens e ações. */
 export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
+  const [modoEdicao, setModoEdicao] = useState<"cabecalho" | "adicionar" | null>(null);
+  const [itemEditandoId, setItemEditandoId] = useState<string | null>(null);
+
   const { data: ordem, isLoading, error } = useQuery({
     queryKey: ["osr", "detalhe", ordemId],
     queryFn: () => buscarOrdemDetalhe(ordemId),
@@ -41,7 +49,9 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
   });
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onFechar();
+    // Esc fecha o painel só quando nenhum modal/diálogo está aberto por cima
+    const esc = (e: KeyboardEvent) =>
+      e.key === "Escape" && !document.querySelector('[role="dialog"], [role="alertdialog"]') && onFechar();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [onFechar]);
@@ -54,7 +64,7 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
     }),
     { tempo: 0, mo: 0, oport: 0 },
   );
-  const editavel = ordem && ordem.status !== "Concluída" && ordem.status !== "Cancelada";
+  const editavel = !!ordem && ordemAberta(ordem.status);
 
   return (
     <div className="fixed inset-0 z-[9000] flex justify-end bg-slate-900/40 backdrop-blur-sm" onClick={onFechar}>
@@ -62,28 +72,56 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
         className="w-full max-w-3xl h-full bg-slate-50 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 bg-white border-b flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-lg font-black text-slate-800 font-mono">
-              {ordem ? formatarNumeroOsr(ordem.numero_osr) : "OSR"}
-            </h2>
-            {ordem && <OsrStatusBadge status={ordem.status} />}
-            {ordem && <OsrPrioridadeBadge prioridade={ordem.prioridade} />}
-          </div>
-          <div className="flex items-center gap-2">
-            {ordem && <AcoesOrdem ordem={ordem} />}
-            <Button variant="ghost" size="icon" onClick={onFechar}>
+        <div className="p-3 sm:p-4 bg-white border-b space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+              <h2 className="text-lg font-black text-slate-800 font-mono">
+                {ordem ? formatarNumeroOsr(ordem.numero_osr) : "OSR"}
+              </h2>
+              {ordem && <OsrStatusBadge status={ordem.status} />}
+              {ordem && <OsrPrioridadeBadge prioridade={ordem.prioridade} />}
+            </div>
+            <Button variant="ghost" size="icon" onClick={onFechar} className="shrink-0">
               <X className="w-5 h-5" />
             </Button>
           </div>
+          {ordem && editavel && (
+            <div className="flex flex-wrap items-center gap-2">
+              <AcoesOrdem ordem={ordem} />
+              <Button
+                variant="outline"
+                onClick={() => setModoEdicao((m) => (m === "cabecalho" ? null : "cabecalho"))}
+                className={`gap-2 ${modoEdicao === "cabecalho" ? "border-indigo-300 text-indigo-700" : ""}`}
+              >
+                <Pencil className="w-4 h-4" /> Editar
+              </Button>
+              <CancelarOsrDialog ordem={ordem} />
+            </div>
+          )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
           {isLoading && <Loader2 className="w-6 h-6 animate-spin mx-auto mt-10 text-slate-400" />}
           {error && <p className="text-sm text-red-600">Erro ao carregar a OSR: {(error as Error).message}</p>}
 
           {ordem && (
             <>
+              {ordem.status === "Cancelada" && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-3 sm:p-4 text-sm text-red-800 space-y-1">
+                  <p className="font-bold flex items-center gap-2">
+                    <Ban className="w-4 h-4" /> OSR cancelada
+                    {ordem.cancelado_em && ` em ${formatarDataHora(ordem.cancelado_em)}`}
+                  </p>
+                  <p>
+                    <strong>Motivo:</strong> {ordem.motivo_cancelamento || "—"}
+                  </p>
+                  {ordem.cancelado_por && <p className="text-xs text-red-700">Por {ordem.cancelado_por}</p>}
+                </div>
+              )}
+
+              {modoEdicao === "cabecalho" && editavel ? (
+                <EditarCabecalhoOsr ordem={ordem} onFechar={() => setModoEdicao(null)} />
+              ) : (
               <div className="bg-white rounded-xl border p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                 <p className="flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-slate-400" />
@@ -125,6 +163,7 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                   <p className="md:col-span-2 text-slate-600 italic border-t pt-2">{ordem.observacoes}</p>
                 )}
               </div>
+              )}
 
               <div className="space-y-3">
                 {ordem.itens.map((item, idx) => (
@@ -135,6 +174,7 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                         <p className="font-bold text-slate-800 flex flex-wrap items-center gap-2">
                           {descricaoAtivo(item.ativo)}
                           {item.ativo && <TipoItemBadge tipo={item.ativo.tipo_item} />}
+                          {item.ativo && <PropriedadeCarcacaBadge propriedade={item.ativo.propriedade_carcaca} />}
                         </p>
                         <div className="flex flex-wrap items-center gap-2">
                           <NumeroSerieTag numero={item.ativo?.numero_serie} />
@@ -201,11 +241,32 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                       </p>
                     )}
 
+                    {editavel && itemEditandoId === item.id && item.status === "Pendente" && (
+                      <EditarItemPendente
+                        item={item}
+                        reincidente={(reincidencia?.[item.ativo_id]?.total_osr ?? 1) > 1}
+                        onFechar={() => setItemEditandoId(null)}
+                      />
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2">
                       {editavel && item.ativo && !item.ativo.numero_serie && item.ativo.status !== "Descartado" && (
                         <GerarNumeroSerieButton ativoId={item.ativo.id} tecnico={ordem.tecnico} />
                       )}
                       {editavel && <AcoesItem ordem={ordem} item={item} />}
+                      {editavel && item.status === "Pendente" && itemEditandoId !== item.id && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setItemEditandoId(item.id)}
+                          className="h-7 text-[11px] gap-1 text-indigo-700 hover:bg-indigo-50"
+                        >
+                          <Pencil className="w-3 h-3" /> Editar item
+                        </Button>
+                      )}
+                      {editavel && item.status === "Pendente" && ordem.itens.length > 1 && (
+                        <RemoverItemButton item={item} />
+                      )}
                       {onVerHistoricoAtivo && (
                         <Button
                           size="sm"
@@ -220,12 +281,25 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                   </div>
                 ))}
               </div>
+
+              {editavel &&
+                (modoEdicao === "adicionar" ? (
+                  <AdicionarItensOsr ordem={ordem} onConcluido={() => setModoEdicao(null)} onCancelar={() => setModoEdicao(null)} />
+                ) : (
+                  <Button
+                    variant="outline"
+                    onClick={() => setModoEdicao("adicionar")}
+                    className="w-full gap-2 border-dashed text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                  >
+                    <Plus className="w-4 h-4" /> Adicionar itens
+                  </Button>
+                ))}
             </>
           )}
         </div>
 
         {ordem && (
-          <div className="p-4 bg-slate-800 text-white flex flex-wrap justify-between gap-2 text-sm">
+          <div className="p-3 sm:p-4 bg-slate-800 text-white flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs sm:text-sm">
             <span>Tempo total: {totais.tempo} min</span>
             <span>Mão de obra: {formatarMoeda(totais.mo)}</span>
             <span>Oportunidade: {formatarMoeda(totais.oport)}</span>

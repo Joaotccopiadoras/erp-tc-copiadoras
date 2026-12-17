@@ -5,6 +5,8 @@ export type OrigemCarcaca = "OR" | "CO";
 export type OsrPrioridade = "Baixa" | "Normal" | "Urgente" | "Emergência";
 export type TipoItem = "Suprimento" | "Peça";
 export type PrimeiroRecondicionamento = "SIM" | "NÃO" | "INDEFINIDO";
+/** Dono da carcaça (independe do cliente de origem): base da transformação de estoque (Fase 3). */
+export type PropriedadeCarcaca = "EMPRESA" | "CLIENTE";
 
 export interface OsrClienteRef {
   id: string;
@@ -36,6 +38,7 @@ export interface OsrAtivo {
   cliente_origem_id: string | null;
   equipamento_id: string | null;
   origem_carcaca: OrigemCarcaca;
+  propriedade_carcaca: PropriedadeCarcaca;
   tipo_item: TipoItem;
   numero_serie_original: string | null;
   numero_serie: string | null;
@@ -71,6 +74,7 @@ export interface OsrItem {
   custo_oportunidade: number | null;
   data_inicio: string | null;
   data_conclusao: string | null;
+  observacoes_tecnicas: string | null;
   criado_em: string;
   ativo?: OsrAtivo | null;
   defeito?: Pick<OsrDefeito, "id" | "codigo" | "descricao"> | null;
@@ -88,6 +92,10 @@ export interface OsrOrdem {
   data_inicio: string | null;
   data_conclusao: string | null;
   observacoes: string | null;
+  observacoes_tecnicas: string | null;
+  motivo_cancelamento: string | null;
+  cancelado_em: string | null;
+  cancelado_por: string | null;
   requisicao_id: string | null;
   ost_id: string | null;
   orcamento_id: string | null;
@@ -143,4 +151,25 @@ export interface OsrHistoricoItem extends OsrItem {
     data_conclusao: string | null;
     tecnico: { nome: string; sigla_tecnico: string | null } | null;
   } | null;
+}
+
+/** Linha da grade de OSR finalizadas (view vw_osr_ordens_busca). */
+export interface OsrOrdemBusca {
+  id: string;
+  numero_osr: number;
+  status: OsrStatus;
+  prioridade: OsrPrioridade;
+  origem: "Manual" | "Requisição";
+  cliente_id: string | null;
+  tecnico_id: string | null;
+  data_abertura: string;
+  data_conclusao: string | null;
+  cancelado_em: string | null;
+  motivo_cancelamento: string | null;
+  data_finalizacao: string;
+  cliente_codigo: number | null;
+  cliente_nome: string | null;
+  tecnico_nome: string | null;
+  tecnico_sigla: string | null;
+  total_itens: number;
 }
