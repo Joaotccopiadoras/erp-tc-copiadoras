@@ -4,6 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Users, Search, UserPlus, Phone, Mail, Building2, MessageSquare, Target, Calendar as CalendarIcon, Clock, ShoppingBag, Wrench, Printer, FileSignature, ArrowLeft, Activity, Layers, Loader2, Edit, Paperclip, UploadCloud, FileText, Download, Trash2 } from "lucide-react";
+import { formatarCodigoCliente } from "@/entities/cliente";
 import { supabase } from "@/shared/lib/supabase/client";
 
 export default function CrmGlobal() {
@@ -374,7 +375,7 @@ export default function CrmGlobal() {
                                     <tr key={cli.id} className="hover:bg-slate-50 transition-colors group cursor-pointer" onClick={() => abrirVisao360(cli)}>
                                         <td className="p-4">
                                             <p className="font-bold text-slate-800 text-base">{cli.nome_fantasia || cli.razao_social}</p>
-                                            <p className="text-xs text-slate-500 mt-0.5 font-mono">{cli.cnpj_cpf}</p>
+                                            <p className="text-xs text-slate-500 mt-0.5 font-mono">{cli.codigo_sequencial != null && <span className="font-bold text-slate-700 mr-2" title="Código do cliente">#{formatarCodigoCliente(cli.codigo_sequencial)}</span>}{cli.cnpj_cpf}</p>
                                         </td>
                                         <td className="p-4 text-center">
                                             <span className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase shadow-sm border border-white ${corFunil}`}>{cli.status_funil || 'Lead'}</span>
@@ -413,6 +414,7 @@ export default function CrmGlobal() {
                             <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-indigo-600" onClick={() => { setClienteSelecionado(null); abrirEditarCliente(clienteSelecionado); }} title="Editar Dados"><Edit className="w-3 h-3"/></Button>
                         </div>
                         <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600 ml-12">
+                            {clienteSelecionado.codigo_sequencial != null && <span className="font-mono font-black text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded" title="Código do cliente (usado no nº de série de recondicionamento)">Cód. {formatarCodigoCliente(clienteSelecionado.codigo_sequencial)}</span>}
                             <span className="flex items-center gap-1 font-semibold" title="CNPJ"><Building2 className="w-4 h-4 text-slate-400"/> {clienteSelecionado.cnpj_cpf}</span>
                             <span className="flex items-center gap-1"><Phone className="w-4 h-4 text-slate-400"/> {clienteSelecionado.telefone || 'S/ Tel'}</span>
                             <span className="flex items-center gap-1"><Mail className="w-4 h-4 text-slate-400"/> {clienteSelecionado.email || 'S/ Email'}</span>

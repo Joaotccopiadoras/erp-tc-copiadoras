@@ -5,6 +5,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { ClipboardList, Plus, Search, CheckCircle2, Clock, AlertTriangle, ArrowRight, Package, ShoppingCart, User, XCircle } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
+import { MOTIVO_INSUMO_RECOND, MOTIVO_RECOND_SUPRIMENTO, STATUS_REQ_ENCAMINHADO_OSR } from "@/entities/requisicao";
 
 export default function Requisicoes() {
   const [abaAtiva, setAbaAtiva] = useState<"nova" | "painel">("painel");
@@ -29,11 +30,11 @@ export default function Requisicoes() {
 
   // Listas de Motivos dinâmicas baseadas no Setor
   const motivosPorSetor: Record<string, string[]> = {
-    "Técnico / Assistência": ["OS Avulsa", "OS de Contrato (Locação)", "Suprimento p/ Locação", "Uso e Consumo (Bancada)", "Ferramentas", "Insumo p/ Recondicionamento"],
+    "Técnico / Assistência": ["OS Avulsa", "OS de Contrato (Locação)", "Suprimento p/ Locação", "Uso e Consumo (Bancada)", "Ferramentas", MOTIVO_INSUMO_RECOND, MOTIVO_RECOND_SUPRIMENTO],
     "Gráfica / Produção": ["Insumo p/ Produção Gráfica", "Uso e Consumo Gráfica", "Ferramentas / Manutenção"],
     "Administrativo / Frota": ["Material de Escritório", "Uso e Consumo Geral", "Manutenção Estrutural (Lâmpadas, etc)", "Peças/Manutenção Veículos"],
-    "Comercial / Vendas": ["Material para Demonstração", "Brindes / Cortesia", "Material de Escritório"],
-    "Licitações / Contratos": ["Equipamento p/ Contrato de Locação", "Itens para Edital/Licitação"]
+    "Comercial / Vendas": ["Material para Demonstração", "Brindes / Cortesia", "Material de Escritório", MOTIVO_RECOND_SUPRIMENTO],
+    "Licitações / Contratos": ["Equipamento p/ Contrato de Locação", "Itens para Edital/Licitação", MOTIVO_RECOND_SUPRIMENTO]
   };
 
   useEffect(() => {
@@ -266,7 +267,7 @@ export default function Requisicoes() {
                   ) : (
                     reqFiltradas.map(req => {
                         const corPrioridade = req.prioridade === 'Emergência' ? 'text-red-600 bg-red-100' : req.prioridade === 'Urgente' ? 'text-amber-600 bg-amber-100' : 'text-slate-600 bg-slate-100';
-                        const corStatus = req.status === 'Pendente' ? 'bg-slate-800 text-white animate-pulse' : req.status === 'Atendido' ? 'bg-emerald-100 text-emerald-700' : req.status === 'Enviado p/ Compras' ? 'bg-indigo-100 text-indigo-700' : 'bg-red-100 text-red-700';
+                        const corStatus = req.status === 'Pendente' ? 'bg-slate-800 text-white animate-pulse' : req.status === 'Atendido' ? 'bg-emerald-100 text-emerald-700' : req.status === 'Enviado p/ Compras' ? 'bg-indigo-100 text-indigo-700' : req.status === STATUS_REQ_ENCAMINHADO_OSR ? 'bg-teal-100 text-teal-700' : 'bg-red-100 text-red-700';
 
                         const estoqueItem = req.log_produtos ? req.log_produtos.estoque_atual : null;
 

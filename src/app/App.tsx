@@ -39,7 +39,7 @@ const GestaoContratos = lazy(() => import("@/pages/GestaoContratos"));
 const Tecnica = lazy(() => import("@/pages/ProgramacaoTecnica"));
 const GestaoEquipamentos = lazy(() => import("@/pages/GestaoEquipamentos"));
 const OrdensdeServico = lazy(() => import("@/pages/OrdensdeServico"));
-const Recondicionamento = lazy(() => import("@/pages/Recondicionamento"));
+const Recondicionamento = lazy(() => import("@/pages/recondicionamento"));
 const Grafica = lazy(() => import("@/pages/Grafica"));
 
 // Componente de Tela de Carregamento para o Suspense

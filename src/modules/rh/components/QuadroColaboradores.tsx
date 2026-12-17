@@ -5,6 +5,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { useToast } from "@/shared/hooks/use-toast";
 import { Search, UserPlus, Edit, Trash2, Loader2, Save } from "lucide-react";
+import { PERFIL_TECNICO, REGEX_SIGLA_TECNICO } from "@/entities/tecnico";
 
 export default function QuadroColaboradores() {
   const { toast } = useToast();
@@ -31,6 +32,11 @@ export default function QuadroColaboradores() {
   const [tipoCnh, setTipoCnh] = useState("Nenhuma");
   const [formacao, setFormacao] = useState("");
 
+  // Recondicionamento (OSR): sigla do técnico (2 letras, usada no nº de série) e valor-hora de oportunidade.
+  // valor_hora acima é o valor-hora de CUSTO.
+  const [siglaTecnico, setSiglaTecnico] = useState("");
+  const [valorHoraOportunidade, setValorHoraOportunidade] = useState("");
+
   const fetchColaboradores = async () => {
     setLoading(true);
     const { data } = await supabase.from('rh_colaboradores').select('*').order('nome');
@@ -56,6 +62,7 @@ export default function QuadroColaboradores() {
     setEditandoId(null); setNome(""); setCpf(""); setCargo(""); setSetor("");
     setDataAdmissao(""); setSalarioBase(""); setStatusColab("Ativo"); setTipoContrato("CLT"); 
     setPerfilOperacional("Geral"); setValorHora(""); setTipoCnh("Nenhuma"); setFormacao("");
+    setSiglaTecnico(""); setValorHoraOportunidade("");
     setMostrarForm(false);
   };
 
@@ -67,12 +74,19 @@ export default function QuadroColaboradores() {
     setPerfilOperacional(c.perfil_operacional || "Geral");
     setValorHora(c.valor_hora?.toString() || "");
     setTipoCnh(c.tipo_cnh || "Nenhuma"); setFormacao(c.formacao || "");
+    setSiglaTecnico((c.sigla_tecnico || "").trim());
+    setValorHoraOportunidade(c.valor_hora_oportunidade ? String(c.valor_hora_oportunidade).replace('.', ',') : "");
     setMostrarForm(true);
   };
 
   const salvarColaborador = async () => {
     if (!nome || !cargo || !setor || !dataAdmissao) {
       return toast({ title: "Atenção", description: "Preencha os campos obrigatórios (*).", variant: "warning" });
+    }
+    const ehTecnico = perfilOperacional === PERFIL_TECNICO;
+    const sigla = siglaTecnico.trim().toUpperCase();
+    if (ehTecnico && sigla && !REGEX_SIGLA_TECNICO.test(sigla)) {
+      return toast({ title: "Atenção", description: "A sigla do técnico deve ter exatamente 2 letras (ex.: EM).", variant: "destructive" });
     }
     setSalvando(true);
     
@@ -87,13 +101,20 @@ export default function QuadroColaboradores() {
       tipo_contrato: tipoContrato,
       perfil_operacional: perfilOperacional,
       valor_hora: parseFloat(valorHora?.replace(',','.')) || 0,
-      tipo_cnh: tipoCnh, formacao
+      tipo_cnh: tipoCnh, formacao,
+      sigla_tecnico: ehTecnico && sigla ? sigla : null,
+      valor_hora_oportunidade: ehTecnico ? (parseFloat(valorHoraOportunidade?.replace(',', '.')) || 0) : 0
     };
+
+    const msgDuplicado = (error: { message?: string; details?: string }) =>
+      `${error.message} ${error.details}`.includes('sigla_tecnico')
+        ? `A sigla ${sigla} já pertence a outro técnico.`
+        : "Este CPF já está cadastrado no sistema para outro colaborador.";
 
     if (editandoId) {
       const { error } = await supabase.from('rh_colaboradores').update(payload).eq('id', editandoId);
       if (error) {
-         if (error.code === '23505') toast({ title: "Atenção", description: "Este CPF já está cadastrado no sistema para outro colaborador.", variant: "destructive" });
+         if (error.code === '23505') toast({ title: "Atenção", description: msgDuplicado(error), variant: "destructive" });
          else toast({ title: "Erro", description: error.message, variant: "destructive" });
       } else {
          toast({ title: "Sucesso", description: "Colaborador atualizado!" });
@@ -103,7 +124,7 @@ export default function QuadroColaboradores() {
     } else {
       const { error } = await supabase.from('rh_colaboradores').insert([payload]);
       if (error) {
-         if (error.code === '23505') toast({ title: "Atenção", description: "Este CPF já está cadastrado no sistema.", variant: "destructive" });
+         if (error.code === '23505') toast({ title: "Atenção", description: msgDuplicado(error), variant: "destructive" });
          else toast({ title: "Erro", description: error.message, variant: "destructive" });
       } else {
          toast({ title: "Sucesso", description: "Novo colaborador cadastrado!" });
@@ -124,7 +145,8 @@ export default function QuadroColaboradores() {
   const filtrados = colaboradores.filter(c => 
     c.nome.toLowerCase().includes(busca.toLowerCase()) || 
     c.cargo?.toLowerCase().includes(busca.toLowerCase()) ||
-    c.perfil_operacional?.toLowerCase().includes(busca.toLowerCase())
+    c.perfil_operacional?.toLowerCase().includes(busca.toLowerCase()) ||
+    c.sigla_tecnico?.toLowerCase().includes(busca.toLowerCase())
   );
 
   return (
@@ -203,6 +225,19 @@ export default function QuadroColaboradores() {
               <Input value={valorHora} onChange={e => setValorHora(e.target.value)} placeholder="Ex: 6,82" className="bg-white border-indigo-100 font-bold text-indigo-700" />
             </div>
             
+            {perfilOperacional === PERFIL_TECNICO && (
+              <>
+                <div className="space-y-2 md:col-span-1">
+                  <label className="text-xs font-bold text-amber-600 uppercase" title="2 letras usadas no nº de série de recondicionamento (ex.: TCOREM0000122601)">Sigla do Técnico</label>
+                  <Input value={siglaTecnico} maxLength={2} onChange={e => setSiglaTecnico(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase())} placeholder="Ex: EM" className="bg-white border-amber-200 font-mono font-bold uppercase tracking-widest" />
+                </div>
+                <div className="space-y-2 md:col-span-1">
+                  <label className="text-xs font-bold text-indigo-500 uppercase" title="Quanto a hora do técnico renderia em serviço faturável">Valor Hora Oportunidade (R$)</label>
+                  <Input value={valorHoraOportunidade} onChange={e => setValorHoraOportunidade(e.target.value)} placeholder="Ex: 45,00" className="bg-white border-indigo-100 font-bold text-indigo-700" />
+                </div>
+              </>
+            )}
+
             <div className="space-y-2 md:col-span-1 relative z-50">
                 <label className="text-xs font-bold text-slate-500 uppercase">Tipo CNH</label>
                 <Select value={tipoCnh} onValueChange={setTipoCnh}>
@@ -252,7 +287,7 @@ export default function QuadroColaboradores() {
                   <tr key={c.id} className="hover:bg-slate-50 transition-colors group">
                     <td className="p-4"><p className="font-bold text-slate-800">{c.nome}</p><p className="text-xs text-slate-500 font-mono mt-0.5">CPF: {c.cpf || 'Não informado'}</p></td>
                     <td className="p-4 text-center text-xs"><span className={corVinculo}>{c.tipo_contrato || 'CLT'}</span></td>
-                    <td className="p-4 text-center"><span className={`text-[10px] font-bold uppercase px-2 py-1 rounded border shadow-sm ${corPerfil}`}>{c.perfil_operacional || 'Geral'}</span></td>
+                    <td className="p-4 text-center"><span className={`text-[10px] font-bold uppercase px-2 py-1 rounded border shadow-sm ${corPerfil}`}>{c.perfil_operacional || 'Geral'}</span>{c.sigla_tecnico && <span className="ml-1 text-[10px] font-mono font-black px-1.5 py-1 rounded border bg-amber-50 text-amber-700 border-amber-200" title="Sigla do técnico">{c.sigla_tecnico}</span>}</td>
                     <td className="p-4 text-center"><p className="text-sm font-semibold text-slate-700">{c.cargo}</p><p className="text-[10px] text-slate-500 uppercase mt-0.5">{c.setor}</p></td>
                     <td className="p-4 text-center"><span className={`text-[10px] font-bold uppercase px-2 py-1 rounded ${corStatus}`}>{c.status}</span></td>
                     <td className="p-4 text-center"><div className="flex justify-center gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity"><Button variant="ghost" size="icon" onClick={() => editarColaborador(c)} className="h-8 w-8 text-slate-400 hover:text-sky-600"><Edit className="w-4 h-4"/></Button><Button variant="ghost" size="icon" onClick={() => excluirColaborador(c.id)} className="h-8 w-8 text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4"/></Button></div></td>
