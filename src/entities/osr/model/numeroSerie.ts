@@ -31,3 +31,13 @@ export function segmentarNumeroSerie(valor: string | null | undefined): NumeroSe
     sequencia: v.slice(14, 16),
   };
 }
+
+/** Caminho da ficha do ativo (rota aberta pelo QR Code da etiqueta). */
+export function caminhoFichaAtivo(numeroSerie: string): string {
+  return `/recondicionamento/ativo/${encodeURIComponent(numeroSerie.trim())}`;
+}
+
+/** URL completa da ficha do ativo, gravada no QR Code da etiqueta. */
+export function urlFichaAtivo(numeroSerie: string): string {
+  return `${window.location.origin}${caminhoFichaAtivo(numeroSerie)}`;
+}

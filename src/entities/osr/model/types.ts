@@ -7,6 +7,20 @@ export type TipoItem = "Suprimento" | "Peça";
 export type PrimeiroRecondicionamento = "SIM" | "NÃO" | "INDEFINIDO";
 /** Dono da carcaça (independe do cliente de origem): base da transformação de estoque (Fase 3). */
 export type PropriedadeCarcaca = "EMPRESA" | "CLIENTE";
+/** Unidade de consumo na bancada e na ficha técnica. */
+export type UnidadeMedida = "un" | "g" | "kg" | "ml" | "l";
+export type StatusLote = "Aberto" | "Esgotado";
+export type ModoLancamentoInsumo = "QUANTIDADE" | "SALDO_RESTANTE";
+/** Vias do PDF: Operacional (sem custos) e Gerencial (com custos). */
+export type ViaPdfOsr = "OPERACIONAL" | "GERENCIAL";
+
+export interface OsrProdutoRef {
+  id: string;
+  nome: string;
+  sku: string | null;
+  /** Saldo global (log_produtos.estoque_atual), quando consultado. */
+  estoque_atual?: number | null;
+}
 
 export interface OsrClienteRef {
   id: string;
@@ -75,6 +89,15 @@ export interface OsrItem {
   data_inicio: string | null;
   data_conclusao: string | null;
   observacoes_tecnicas: string | null;
+  /** Fase 3: snapshot dos insumos de bancada na finalização. */
+  custo_insumos: number | null;
+  /** Fase 3: custo_base da carcaça baixada na transformação de estoque. */
+  custo_carcaca: number | null;
+  ficha_tecnica_id: string | null;
+  produto_final_id: string | null;
+  mov_saida_carcaca_id: string | null;
+  mov_entrada_final_id: string | null;
+  estoque_movimentado_em: string | null;
   criado_em: string;
   ativo?: OsrAtivo | null;
   defeito?: Pick<OsrDefeito, "id" | "codigo" | "descricao"> | null;
@@ -82,6 +105,8 @@ export interface OsrItem {
 
 export interface OsrOrdem {
   id: string;
+  /** Pasta raiz dos arquivos no bucket osr-anexos. */
+  tenant_id: string;
   numero_osr: number;
   cliente_id: string | null;
   tecnico_id: string | null;
@@ -106,6 +131,8 @@ export interface OsrOrdem {
   pdf_url: string | null;
   pdf_gerado_em: string | null;
   pdf_versao: number;
+  pdf_gerencial_url: string | null;
+  pdf_gerencial_gerado_em: string | null;
   criado_em: string;
   criado_por: string | null;
 }
@@ -151,6 +178,13 @@ export interface OsrHistoricoItem extends OsrItem {
     data_conclusao: string | null;
     tecnico: { nome: string; sigla_tecnico: string | null } | null;
   } | null;
+  /** Peças/insumos efetivamente lançados no item (osr_itens_insumos). */
+  insumos?: {
+    id: string;
+    quantidade: number;
+    unidade_medida: UnidadeMedida;
+    produto: OsrProdutoRef | null;
+  }[];
 }
 
 /** Linha da grade de OSR finalizadas (view vw_osr_ordens_busca). */
@@ -172,4 +206,178 @@ export interface OsrOrdemBusca {
   tecnico_nome: string | null;
   tecnico_sigla: string | null;
   total_itens: number;
+}
+
+/** Segmento do cronômetro (osr_apontamentos_tempo). */
+export interface OsrApontamento {
+  id: string;
+  ordem_id: string;
+  item_id: string;
+  tecnico_id: string;
+  iniciado_em: string;
+  pausado_em: string | null;
+  duracao_segundos: number | null;
+  observacao_tempo: string | null;
+  criado_por: string | null;
+  tecnico?: { nome: string; sigla_tecnico: string | null } | null;
+}
+
+/** Ficha técnica: carcaça de origem -> produto final + insumos previstos. */
+export interface OsrFichaTecnica {
+  id: string;
+  produto_origem_id: string;
+  produto_final_id: string;
+  tempo_padrao_min: number | null;
+  ativo: boolean;
+  observacoes: string | null;
+  atualizado_em: string;
+}
+
+export interface OsrFichaInsumo {
+  id: string;
+  ficha_id: string;
+  produto_id: string;
+  quantidade_prevista: number;
+  unidade_medida: UnidadeMedida;
+  produto?: OsrProdutoRef | null;
+}
+
+export interface OsrFichaDetalhe extends OsrFichaTecnica {
+  origem: OsrProdutoRef | null;
+  final: OsrProdutoRef | null;
+  insumos: OsrFichaInsumo[];
+}
+
+/** Linha da grade de fichas (view vw_osr_fichas_busca). */
+export interface OsrFichaBusca extends OsrFichaTecnica {
+  origem_nome: string;
+  origem_sku: string | null;
+  origem_estoque: number;
+  final_nome: string;
+  final_sku: string | null;
+  final_estoque: number;
+  total_insumos: number;
+}
+
+/** Lote de insumo na bancada (view vw_osr_bancada_lotes). */
+export interface OsrBancadaLote {
+  id: string;
+  produto_id: string;
+  requisicao_id: string | null;
+  quantidade_inicial: number;
+  saldo: number;
+  unidade_medida: UnidadeMedida;
+  custo_total: number;
+  custo_unitario: number;
+  status: StatusLote;
+  recebido_em: string;
+  recebido_por: string | null;
+  produto_nome: string;
+  produto_sku: string | null;
+  documento_ref: string | null;
+  osr_ordem_id: string | null;
+  colaborador_nome: string | null;
+}
+
+/** Consumo de insumo lançado no item (osr_itens_insumos). */
+export interface OsrItemInsumo {
+  id: string;
+  ordem_id: string;
+  item_id: string;
+  lote_id: string;
+  produto_id: string;
+  quantidade: number;
+  unidade_medida: UnidadeMedida;
+  custo_unitario: number;
+  custo_total: number;
+  modo_lancamento: ModoLancamentoInsumo;
+  saldo_lote_antes: number | null;
+  saldo_lote_depois: number | null;
+  criado_em: string;
+  criado_por: string | null;
+  produto?: OsrProdutoRef | null;
+}
+
+/**
+ * Custos por item (view vw_osr_custos_itens).
+ * custo_real = insumos + mão de obra; custo_oportunidade sempre separado.
+ * custo_parcial: item ainda não finalizado (estimativa pelo cronômetro).
+ */
+export interface OsrCustosItem {
+  item_id: string;
+  ordem_id: string;
+  status: OsrItemStatus;
+  qtd_apontamentos: number;
+  cronometro_rodando: boolean;
+  segundos_apontados: number;
+  tempo_real_min: number;
+  custo_insumos: number;
+  custo_mao_obra: number;
+  custo_real: number;
+  custo_oportunidade: number;
+  custo_carcaca: number | null;
+  custo_parcial: boolean;
+  estoque_movimentado_em: string | null;
+}
+
+/** Custos consolidados da OSR (view vw_osr_custos_ordens). */
+export interface OsrCustosOrdem {
+  ordem_id: string;
+  total_itens: number;
+  tempo_real_min: number;
+  custo_insumos: number;
+  custo_mao_obra: number;
+  custo_real: number;
+  custo_oportunidade: number;
+  custo_carcacas: number;
+  custo_parcial: boolean;
+  cronometro_rodando: boolean;
+}
+
+/** Resultado da transformação de estoque (carcaça -> produto final). */
+export interface OsrEstoqueTransformacao {
+  movimentado: boolean;
+  motivo: string | null;
+  produto_origem?: string | null;
+  produto_final?: string | null;
+  custo_carcaca?: number | null;
+  custo_entrada?: number | null;
+}
+
+/** Retorno de fn_osr_finalizar_item (Fase 3). */
+export interface OsrResultadoFinalizacao {
+  resultado: "SUCESSO" | "FALHA";
+  tempo_min: number;
+  tempo_pelo_cronometro: boolean;
+  custo_mao_obra: number;
+  custo_oportunidade: number;
+  custo_insumos: number;
+  custo_real: number;
+  estoque: OsrEstoqueTransformacao;
+}
+
+/** Payload do PDF montado no servidor (fn_osr_payload_pdf). */
+export interface OsrPayloadPdf {
+  evento: "osr_gerar_pdf";
+  via: ViaPdfOsr;
+  versao: number;
+  destino: { bucket: string; storage_path: string };
+  [chave: string]: unknown;
+}
+
+/** Anexo/foto da OSR (osr_anexos + bucket privado osr-anexos). */
+export interface OsrAnexo {
+  id: string;
+  ordem_id: string;
+  /** null = anexo da OSR inteira. */
+  item_id: string | null;
+  storage_path: string;
+  nome_arquivo: string;
+  mime_type: string | null;
+  tamanho_bytes: number | null;
+  legenda: string | null;
+  criado_em: string;
+  criado_por: string | null;
+  /** URL assinada temporária (preenchida na listagem). */
+  url?: string | null;
 }

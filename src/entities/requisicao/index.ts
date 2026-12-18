@@ -3,7 +3,12 @@ export {
   MOTIVO_INSUMO_RECOND,
   STATUS_REQ_ENCAMINHADO_OSR,
   STATUS_REQ_PENDENTE,
+  STATUS_REQ_ATENDIDO,
 } from "./model/constants";
-export type { RequisicaoDemanda } from "./model/types";
+export type { RequisicaoDemanda, RequisicaoInsumoOsr } from "./model/types";
 export { dataRequisicao } from "./model/types";
-export { buscarDemandasRecondPaginado } from "./api/requisicaoApi";
+export {
+  buscarDemandasRecondPaginado,
+  listarRequisicoesInsumoDaOsr,
+  buscarRequisicoesInsumoAReceber,
+} from "./api/requisicaoApi";

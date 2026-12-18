@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/shared/lib/supabase/client";
 import { useAuth } from "@/shared/contexts/AuthContext";
 import { Button } from "@/shared/components/ui/button";
@@ -17,13 +17,20 @@ export default function Login() {
   
   const { session, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
+  // Destino guardado pela RotaProtegida; só caminhos internos (evita redirecionamento externo)
+  const destinoSalvo = (location.state as { from?: unknown } | null)?.from;
+  const destino =
+    typeof destinoSalvo === "string" && destinoSalvo.startsWith("/") && !destinoSalvo.startsWith("//") && destinoSalvo !== "/login"
+      ? destinoSalvo
+      : "/interno";
 
   useEffect(() => {
     if (!loading && session) {
-      navigate("/interno", { replace: true });
+      navigate(destino, { replace: true });
     }
-  }, [session, loading, navigate]);
+  }, [session, loading, navigate, destino]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

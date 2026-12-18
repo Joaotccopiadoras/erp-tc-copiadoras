@@ -4,7 +4,7 @@
  */
 export const MOTIVO_RECOND_SUPRIMENTO = "Recondicionamento de Suprimento/Peça";
 
-/** Mantido para o futuro estoque fracionado de bancada (Fase 3). */
+/** Insumos retirados para a bancada fracionada do recondicionamento (OSR Fase 3). */
 export const MOTIVO_INSUMO_RECOND = "Insumo p/ Recondicionamento";
 
 /**
@@ -14,3 +14,6 @@ export const MOTIVO_INSUMO_RECOND = "Insumo p/ Recondicionamento";
 export const STATUS_REQ_ENCAMINHADO_OSR = "Encaminhado p/ Recondicionamento";
 
 export const STATUS_REQ_PENDENTE = "Pendente";
+
+/** Status gravado pelo estoquista ao entregar o material (tela legada de Requisições). */
+export const STATUS_REQ_ATENDIDO = "Atendido";

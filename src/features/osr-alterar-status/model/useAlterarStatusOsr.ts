@@ -1,8 +1,32 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/shared/hooks/use-toast";
+import { formatarMoeda } from "@/shared/lib/format";
 import { mensagemErro } from "@/shared/lib/supabase/db";
-import { atualizarItem, atualizarOrdem, itemFinalizado, type OsrItem, type OsrOrdemDetalhe } from "@/entities/osr";
+import {
+  atualizarItem,
+  atualizarOrdem,
+  itemFinalizado,
+  type OsrItem,
+  type OsrOrdemDetalhe,
+  type OsrResultadoFinalizacao,
+} from "@/entities/osr";
 import { finalizarItem, type FinalizarItemParams } from "../api/finalizarItem";
+
+/** Resumo exibido no toast após a finalização (tempo, custo real e estoque). */
+function resumoFinalizacao(r: OsrResultadoFinalizacao): string {
+  const partes = [
+    `Tempo: ${r.tempo_min} min${r.tempo_pelo_cronometro ? " (cronômetro)" : ""}.`,
+    `Custo real: ${formatarMoeda(r.custo_real)} (insumos ${formatarMoeda(r.custo_insumos)} + mão de obra ${formatarMoeda(
+      r.custo_mao_obra,
+    )}).`,
+  ];
+  if (r.estoque?.movimentado) {
+    partes.push(`Estoque: baixa 1× ${r.estoque.produto_origem ?? "carcaça"} → entrada 1× ${r.estoque.produto_final ?? "produto final"}.`);
+  } else if (r.estoque?.motivo) {
+    partes.push(r.estoque.motivo);
+  }
+  return partes.join(" ");
+}
 
 export function useAlterarStatusOsr() {
   const queryClient = useQueryClient();
@@ -51,7 +75,9 @@ export function useAlterarStatusOsr() {
 
   const finalizar = useMutation({
     mutationFn: async (p: FinalizarItemParams) => {
-      if (!Number.isFinite(p.tempoMin) || p.tempoMin <= 0) throw new Error("Informe o tempo gasto em minutos.");
+      if (!p.tempoPeloCronometro && (!Number.isFinite(p.tempoMin) || p.tempoMin <= 0)) {
+        throw new Error("Informe o tempo gasto em minutos.");
+      }
       if (p.resultado === "SUCESSO" && !p.servicoExecutado.trim()) throw new Error("Descreva o serviço executado.");
       if (p.resultado === "FALHA" && p.motivo.trim().length < 5) {
         throw new Error("Informe o motivo do descarte para reciclagem (mínimo de 5 caracteres).");
@@ -59,12 +85,16 @@ export function useAlterarStatusOsr() {
       if (p.resultado === "SUCESSO" && p.semCondicoes && p.motivo.trim().length < 5) {
         throw new Error("Informe por que a carcaça não suporta novos recondicionamentos.");
       }
-      await finalizarItem(p);
-      return p.resultado;
+      return finalizarItem(p);
     },
-    onSuccess: (resultado) => {
-      toast({ title: resultado === "SUCESSO" ? "Item concluído" : "Item descartado para reciclagem" });
+    onSuccess: (r) => {
+      toast({
+        title: r.resultado === "SUCESSO" ? "Item concluído" : "Item descartado para reciclagem",
+        description: resumoFinalizacao(r),
+      });
       queryClient.invalidateQueries({ queryKey: ["osr"] });
+      // Saldo de produtos mudou (transformação de estoque)
+      if (r.estoque?.movimentado) queryClient.invalidateQueries({ queryKey: ["produtos"] });
     },
     onError: aoFalhar,
   });

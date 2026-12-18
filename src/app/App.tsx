@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "@/shared/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
@@ -40,6 +40,7 @@ const Tecnica = lazy(() => import("@/pages/ProgramacaoTecnica"));
 const GestaoEquipamentos = lazy(() => import("@/pages/GestaoEquipamentos"));
 const OrdensdeServico = lazy(() => import("@/pages/OrdensdeServico"));
 const Recondicionamento = lazy(() => import("@/pages/recondicionamento"));
+const FichaAtivoOsr = lazy(() => import("@/pages/osr-ficha-ativo"));
 const Grafica = lazy(() => import("@/pages/Grafica"));
 
 // Componente de Tela de Carregamento para o Suspense
@@ -55,9 +56,11 @@ const PageLoader = () => (
 // Rota Protegida Global (Agora separada do App para não re-renderizar desnecessariamente)
 const RotaProtegida = ({ children }: { children: React.ReactNode }) => {
   const { session, loading } = useAuth();
-  
+  const location = useLocation();
+
   if (loading) return <PageLoader />;
-  if (!session) return <Navigate to="/login" replace />;
+  // Guarda o destino (ex.: QR Code da etiqueta) para voltar a ele após o login
+  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   
   return <>{children}</>;
 };
@@ -99,6 +102,7 @@ export default function App() {
               <Route path="/equipamentos" element={<RotaProtegida><GestaoEquipamentos /></RotaProtegida>} />
               <Route path="/os" element={<RotaProtegida><OrdensdeServico /></RotaProtegida>} />
               <Route path="/recondicionamento" element={<RotaProtegida><Recondicionamento /></RotaProtegida>} />
+              <Route path="/recondicionamento/ativo/:numeroSerie" element={<RotaProtegida><FichaAtivoOsr /></RotaProtegida>} />
               <Route path="/grafica" element={<RotaProtegida><Grafica /></RotaProtegida>} />
               
               {/* Página 404 */}

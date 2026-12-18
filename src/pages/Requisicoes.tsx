@@ -287,6 +287,11 @@ export default function Requisicoes() {
                                 <span className="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full text-xs">x{req.quantidade}</span>
                               </p>
                               <p className="text-xs text-slate-600 mt-1 border-l-2 border-slate-300 pl-2 italic">"{req.motivo_aplicacao}"</p>
+                              {req.documento_ref && (
+                                  <p className="text-[10px] font-bold mt-1 text-violet-700">
+                                      Referência: <span className="font-mono">{req.documento_ref}</span>
+                                  </p>
+                              )}
                               
                               {/* Alerta de Estoque visual rápido */}
                               {req.status === 'Pendente' && req.log_produtos && (

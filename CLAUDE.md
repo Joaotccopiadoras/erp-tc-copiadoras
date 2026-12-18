@@ -9,6 +9,7 @@
 - Nunca importar camadas superiores a partir de camadas inferiores nem duplicar utilitários existentes.
 
 ## Padrões de Interface e Performance
+- Paginação obrigatória: toda interface que exibe registros (tabelas, grades, listas, históricos e modais de busca) pagina no servidor de 15 em 15 (`.range()` + `count: 'exact'`, constante `PAGE_SIZE` de `@/shared/hooks/usePaginatedSearch`), com busca direta no servidor (nunca carregar tudo e filtrar no cliente).
 - Nunca usar `<select>` nativo longo para clientes, produtos, equipamentos ou unidades; reutilizar os modais pesquisáveis paginados (limite de 15 registros por página).
 - Exportações pesadas de PDF e planilhas devem continuar delegadas ao servidor externo (n8n/Gotenberg).
 - Menus e overlays sempre opacos (`Select`, `Popover`, `DropdownMenu`, `Dialog`, `Sheet`, `AlertDialog`, `Tooltip`): fundo sólido explícito (`bg-white`), borda (`border-slate-200`), sombra (`shadow-lg`) e escala de z-index única, sem vazamento de elementos de fundo. Overlays de tela (Dialog, Sheet, AlertDialog, painéis laterais próprios) usam `z-[10000]`; flutuantes (Select, Popover, DropdownMenu, Tooltip, HoverCard, ContextMenu) usam `z-[100000]`, acima dos modais pesquisáveis (`z-[99999]`). Os componentes de `src/shared/components/ui/` já aplicam isso: não repetir `bg-white z-[99999]` nas chamadas.

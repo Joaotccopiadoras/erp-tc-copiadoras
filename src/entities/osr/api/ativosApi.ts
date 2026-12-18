@@ -36,6 +36,15 @@ export async function buscarAtivo(id: string): Promise<OsrAtivo> {
   return data as unknown as OsrAtivo;
 }
 
+/** Ativo pelo nº de série (rota da ficha aberta pelo QR Code da etiqueta). null se não existir. */
+export async function buscarAtivoPorNumeroSerie(numeroSerie: string): Promise<OsrAtivo | null> {
+  const ns = numeroSerie.trim().toUpperCase();
+  if (!ns) return null;
+  const { data, error } = await db.from("osr_ativos").select(SELECT_ATIVO).eq("numero_serie", ns).maybeSingle();
+  if (error) throw error;
+  return (data as unknown as OsrAtivo | null) ?? null;
+}
+
 export async function atualizarAtivo(id: string, patch: Partial<OsrAtivo>): Promise<void> {
   const { error } = await db.from("osr_ativos").update(patch).eq("id", id);
   if (error) throw error;

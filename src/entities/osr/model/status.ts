@@ -7,6 +7,8 @@ import type {
   PrimeiroRecondicionamento,
   PropriedadeCarcaca,
   TipoItem,
+  UnidadeMedida,
+  ViaPdfOsr,
 } from "./types";
 
 export const OSR_STATUS_PAINEL: OsrStatus[] = ["Pendente", "Em Andamento", "Concluída"];
@@ -24,6 +26,33 @@ export const PROPRIEDADE_CARCACA_LABEL: Record<PropriedadeCarcaca, string> = {
   EMPRESA: "Da empresa",
   CLIENTE: "Do cliente",
 };
+
+/** Unidades de consumo da bancada/ficha (igual ao CHECK do banco). */
+export const UNIDADES_MEDIDA: UnidadeMedida[] = ["un", "g", "kg", "ml", "l"];
+
+export const UNIDADE_MEDIDA_LABEL: Record<UnidadeMedida, string> = {
+  un: "unidade(s)",
+  g: "grama(s)",
+  kg: "quilo(s)",
+  ml: "mililitro(s)",
+  l: "litro(s)",
+};
+
+export const VIA_PDF_LABEL: Record<ViaPdfOsr, string> = {
+  OPERACIONAL: "Via Operacional",
+  GERENCIAL: "Via Gerencial",
+};
+
+/** Prioridades aceitas em log_requisicoes (tela legada de Requisições). */
+export const PRIORIDADES_REQUISICAO = ["Normal", "Urgente", "Emergência"] as const;
+export type PrioridadeRequisicao = (typeof PRIORIDADES_REQUISICAO)[number];
+
+/** Quantidade com até 3 casas, sem zeros à direita (pt-BR). */
+export function formatarQuantidade(valor: number | string | null | undefined, unidade?: string | null): string {
+  const n = Number(valor ?? 0);
+  const texto = (Number.isFinite(n) ? n : 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+  return unidade ? `${texto} ${unidade}` : texto;
+}
 
 /** Mínimo de caracteres do motivo de cancelamento (igual ao CHECK do banco). */
 export const MIN_MOTIVO_CANCELAMENTO = 5;

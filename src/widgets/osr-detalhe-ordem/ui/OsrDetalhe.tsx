@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, Building2, ClipboardList, Clock, HardHat, Loader2, Pencil, Plus, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -15,15 +16,28 @@ import {
   TipoItemBadge,
   buscarOrdemDetalhe,
   buscarReincidencia,
+  caminhoFichaAtivo,
   descricaoAtivo,
   formatarNumeroOsr,
+  listarCustosItens,
+  listarFichasAtivasPorOrigem,
+  listarInsumosDaOrdem,
   ordemAberta,
+  usePodeVerCustosOsr,
+  type OsrItemInsumo,
 } from "@/entities/osr";
 import { AcoesItem, AcoesOrdem } from "@/features/osr-alterar-status";
+import { CronometroItem, useApontamentosOrdem } from "@/features/osr-cronometro";
 import { GerarNumeroSerieButton } from "@/features/osr-gerar-numero-serie";
 import { AdicionarItensOsr } from "@/features/osr-abrir-ordem";
 import { EditarCabecalhoOsr, EditarItemPendente, RemoverItemButton } from "@/features/osr-editar-ordem";
 import { CancelarOsrDialog } from "@/features/osr-cancelar-ordem";
+import { PdfOsrSecao } from "@/features/osr-gerar-pdf";
+import { AnexosOsrSecao } from "@/features/osr-anexos";
+import { ImprimirEtiquetaButton } from "@/features/osr-etiqueta";
+import { InsumosItem } from "./InsumosItem";
+import { CustosOrdemRodape } from "./CustosOrdemRodape";
+import { RequisicoesInsumoSecao } from "./RequisicoesInsumoSecao";
 
 interface Props {
   ordemId: string;
@@ -48,6 +62,28 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
     enabled: ativoIds.length > 0,
   });
 
+  // Cronômetro (tempo real), custos de insumos e fichas técnicas (prévia de estoque)
+  const { porItem: apontamentosPorItem } = useApontamentosOrdem(ordemId);
+  const { data: custosItens } = useQuery({
+    queryKey: ["osr", "custos", "itens", ordemId],
+    queryFn: () => listarCustosItens(ordemId),
+    enabled: !!ordem,
+  });
+  const produtoIds = (ordem?.itens ?? []).map((i) => i.ativo?.produto_id ?? "").filter(Boolean);
+  const { data: fichasPorOrigem } = useQuery({
+    queryKey: ["osr", "fichas", "porOrigem", produtoIds],
+    queryFn: () => listarFichasAtivasPorOrigem(produtoIds),
+    enabled: produtoIds.length > 0,
+  });
+  // Peças/insumos lançados (osr_itens_insumos), agrupados por item
+  const { data: insumosOrdem } = useQuery({
+    queryKey: ["osr", "insumos", ordemId],
+    queryFn: () => listarInsumosDaOrdem(ordemId),
+    enabled: !!ordem,
+  });
+  const insumosPorItem: Record<string, OsrItemInsumo[]> = {};
+  for (const c of insumosOrdem ?? []) (insumosPorItem[c.item_id] ??= []).push(c);
+
   useEffect(() => {
     // Esc fecha o painel só quando nenhum modal/diálogo está aberto por cima
     const esc = (e: KeyboardEvent) =>
@@ -56,14 +92,7 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
     return () => window.removeEventListener("keydown", esc);
   }, [onFechar]);
 
-  const totais = (ordem?.itens ?? []).reduce(
-    (acc, i) => ({
-      tempo: acc.tempo + (i.tempo_gasto_min ?? 0),
-      mo: acc.mo + Number(i.custo_mao_obra ?? 0),
-      oport: acc.oport + Number(i.custo_oportunidade ?? 0),
-    }),
-    { tempo: 0, mo: 0, oport: 0 },
-  );
+  const podeVerCustos = usePodeVerCustosOsr();
   const editavel = !!ordem && ordemAberta(ordem.status);
 
   return (
@@ -215,9 +244,33 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                           </p>
                         )}
                         <p className="text-emerald-800">
-                          {item.tempo_gasto_min} min · Mão de obra {formatarMoeda(item.custo_mao_obra)} · Oportunidade{" "}
-                          {formatarMoeda(item.custo_oportunidade)}
+                          {item.tempo_gasto_min} min
+                          {podeVerCustos && (
+                            <>
+                              {" "}
+                              · Insumos {formatarMoeda(custosItens?.[item.id]?.custo_insumos ?? item.custo_insumos)} + Mão
+                              de obra {formatarMoeda(custosItens?.[item.id]?.custo_mao_obra ?? item.custo_mao_obra)} ={" "}
+                              <strong>
+                                Custo real{" "}
+                                {formatarMoeda(
+                                  custosItens?.[item.id]?.custo_real ??
+                                    Number(item.custo_insumos ?? 0) + Number(item.custo_mao_obra ?? 0),
+                                )}
+                              </strong>
+                              <span className="text-slate-500">
+                                {" "}
+                                · Oportunidade (à parte){" "}
+                                {formatarMoeda(custosItens?.[item.id]?.custo_oportunidade ?? item.custo_oportunidade)}
+                              </span>
+                            </>
+                          )}
                         </p>
+                        {item.estoque_movimentado_em && (
+                          <p className="text-emerald-700">
+                            Estoque movimentado em {formatarDataHora(item.estoque_movimentado_em)}: baixa da carcaça e
+                            entrada do produto final.
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -228,8 +281,11 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                         </p>
                         {item.tempo_gasto_min != null && (
                           <p>
-                            {item.tempo_gasto_min} min · Mão de obra {formatarMoeda(item.custo_mao_obra)} · Oportunidade{" "}
-                            {formatarMoeda(item.custo_oportunidade)}
+                            {item.tempo_gasto_min} min
+                            {podeVerCustos &&
+                              ` · Mão de obra ${formatarMoeda(item.custo_mao_obra)} · Oportunidade (à parte) ${formatarMoeda(
+                                item.custo_oportunidade,
+                              )}`}
                           </p>
                         )}
                       </div>
@@ -240,6 +296,15 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                         <strong>Sem condições para novos recondicionamentos:</strong> {item.ativo.motivo_sem_condicoes}
                       </p>
                     )}
+
+                    <CronometroItem item={item} apontamentos={apontamentosPorItem[item.id]} editavel={editavel} />
+
+                    <InsumosItem
+                      item={item}
+                      consumos={insumosPorItem[item.id] ?? []}
+                      sugestoes={item.ativo?.produto_id ? fichasPorOrigem?.[item.ativo.produto_id]?.insumos : undefined}
+                      editavel={editavel}
+                    />
 
                     {editavel && itemEditandoId === item.id && item.status === "Pendente" && (
                       <EditarItemPendente
@@ -253,7 +318,15 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                       {editavel && item.ativo && !item.ativo.numero_serie && item.ativo.status !== "Descartado" && (
                         <GerarNumeroSerieButton ativoId={item.ativo.id} tecnico={ordem.tecnico} />
                       )}
-                      {editavel && <AcoesItem ordem={ordem} item={item} />}
+                      {editavel && (
+                        <AcoesItem
+                          ordem={ordem}
+                          item={item}
+                          apontamentos={apontamentosPorItem[item.id]}
+                          ficha={item.ativo?.produto_id ? fichasPorOrigem?.[item.ativo.produto_id] ?? null : null}
+                          custoInsumos={custosItens?.[item.id]?.custo_insumos ?? 0}
+                        />
+                      )}
                       {editavel && item.status === "Pendente" && itemEditandoId !== item.id && (
                         <Button
                           size="sm"
@@ -266,6 +339,12 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                       )}
                       {editavel && item.status === "Pendente" && ordem.itens.length > 1 && (
                         <RemoverItemButton item={item} />
+                      )}
+                      {item.ativo && <ImprimirEtiquetaButton ativo={item.ativo} />}
+                      {item.ativo?.numero_serie?.trim() && (
+                        <Button asChild size="sm" variant="ghost" className="h-7 text-[11px] text-indigo-700">
+                          <Link to={caminhoFichaAtivo(item.ativo.numero_serie)}>Abrir ficha</Link>
+                        </Button>
                       )}
                       {onVerHistoricoAtivo && (
                         <Button
@@ -281,6 +360,12 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                   </div>
                 ))}
               </div>
+
+              <RequisicoesInsumoSecao ordem={ordem} editavel={editavel} />
+
+              <AnexosOsrSecao ordem={ordem} editavel={editavel} />
+
+              <PdfOsrSecao ordem={ordem} podeVerCustos={podeVerCustos} />
 
               {editavel &&
                 (modoEdicao === "adicionar" ? (
@@ -298,13 +383,7 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
           )}
         </div>
 
-        {ordem && (
-          <div className="p-3 sm:p-4 bg-slate-800 text-white flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs sm:text-sm">
-            <span>Tempo total: {totais.tempo} min</span>
-            <span>Mão de obra: {formatarMoeda(totais.mo)}</span>
-            <span>Oportunidade: {formatarMoeda(totais.oport)}</span>
-          </div>
-        )}
+        {ordem && <CustosOrdemRodape ordemId={ordemId} podeVerCustos={podeVerCustos} />}
       </div>
     </div>
   );

@@ -1,26 +1,43 @@
 import { useState } from "react";
-import { CheckCircle2, PlayCircle, Recycle, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, PackageCheck, PackageX, PlayCircle, Recycle, Timer, XCircle } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { formatarMoeda } from "@/shared/lib/format";
-import type { OsrItem, OsrOrdemDetalhe } from "@/entities/osr";
+import {
+  formatarDuracao,
+  formatarQuantidade,
+  useSegundosApontados,
+  type OsrApontamento,
+  type OsrFichaDetalhe,
+  type OsrItem,
+  type OsrOrdemDetalhe,
+} from "@/entities/osr";
 import type { ResultadoFinalizacao } from "../api/finalizarItem";
-import { calcularCustosItem, minutosDesde } from "../model/custos";
+import { calcularCustosItem, minutosDesde, minutosDoCronometro } from "../model/custos";
+import { previaTransformacao } from "../model/previaEstoque";
 import { useAlterarStatusOsr } from "../model/useAlterarStatusOsr";
 
 interface Props {
   ordem: OsrOrdemDetalhe;
   item: OsrItem;
+  /** Segmentos do cronômetro do item (tempo real). */
+  apontamentos?: OsrApontamento[];
+  /** Ficha técnica ativa da carcaça do item (prévia da transformação de estoque). */
+  ficha?: OsrFichaDetalhe | null;
+  /** Custo dos insumos de bancada já lançados no item. */
+  custoInsumos?: number;
 }
 
 /**
  * Pendente → "Iniciar item".
  * Em Andamento → finalização: "Deu certo" (com opção de marcar a carcaça sem condições
  * para novos recondicionamentos) ou "Não deu certo" (descartado para reciclagem).
+ * Mostra o tempo real (cronômetro), a prévia de custos e a prévia da movimentação de estoque.
  */
-export function AcoesItem({ ordem, item }: Props) {
+export function AcoesItem({ ordem, item, apontamentos, ficha, custoInsumos = 0 }: Props) {
   const { iniciarItem, finalizar } = useAlterarStatusOsr();
+  const { segundos, aberto: cronometroAberto, total: qtdApontamentos } = useSegundosApontados(apontamentos);
   const [aberto, setAberto] = useState(false);
   const [resultado, setResultado] = useState<ResultadoFinalizacao>("SUCESSO");
   const [tempo, setTempo] = useState("");
@@ -61,10 +78,17 @@ export function AcoesItem({ ordem, item }: Props) {
     );
   }
 
-  const tempoNum = parseInt(tempo, 10) || 0;
-  const custos = calcularCustosItem(tempoNum, ordem.tecnico?.valor_hora, ordem.tecnico?.valor_hora_oportunidade);
+  const peloCronometro = qtdApontamentos > 0;
+  const tempoNum = peloCronometro ? minutosDoCronometro(segundos) : parseInt(tempo, 10) || 0;
+  const custos = calcularCustosItem(
+    tempoNum,
+    ordem.tecnico?.valor_hora,
+    ordem.tecnico?.valor_hora_oportunidade,
+    custoInsumos,
+  );
   const falha = resultado === "FALHA";
   const pedeMotivo = falha || semCondicoes;
+  const previa = previaTransformacao(item, ficha);
 
   return (
     <div
@@ -98,8 +122,18 @@ export function AcoesItem({ ordem, item }: Props) {
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
         <div className="space-y-1">
-          <label className="text-[11px] font-bold uppercase text-slate-700">Tempo gasto (min) *</label>
-          <Input type="number" min={1} value={tempo} onChange={(e) => setTempo(e.target.value)} className="bg-white h-8" />
+          <label className="text-[11px] font-bold uppercase text-slate-700">
+            {peloCronometro ? "Tempo real (cronômetro)" : "Tempo gasto (min) *"}
+          </label>
+          {peloCronometro ? (
+            <div className="h-8 px-2 flex items-center gap-1.5 bg-white border rounded-md text-sm" title={`${tempoNum} min cobrados`}>
+              <Timer className={`w-3.5 h-3.5 ${cronometroAberto ? "text-blue-600 animate-pulse" : "text-slate-400"}`} />
+              <span className="font-mono font-bold">{formatarDuracao(segundos)}</span>
+              <span className="text-[11px] text-slate-500">≈ {tempoNum} min</span>
+            </div>
+          ) : (
+            <Input type="number" min={1} value={tempo} onChange={(e) => setTempo(e.target.value)} className="bg-white h-8" />
+          )}
         </div>
         <div className="space-y-1 md:col-span-3">
           <label className="text-[11px] font-bold uppercase text-slate-700">
@@ -113,6 +147,14 @@ export function AcoesItem({ ordem, item }: Props) {
           />
         </div>
       </div>
+      {peloCronometro && cronometroAberto && (
+        <p className="text-[11px] text-blue-700">O cronômetro em curso será encerrado automaticamente na finalização.</p>
+      )}
+      {!peloCronometro && (
+        <p className="text-[11px] text-slate-500">
+          Item sem cronômetro: o tempo informado será usado no custo de mão de obra.
+        </p>
+      )}
 
       <div className="space-y-1">
         <label className="text-[11px] font-bold uppercase text-slate-700">Laudo técnico</label>
@@ -150,11 +192,56 @@ export function AcoesItem({ ordem, item }: Props) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-slate-700">
-          Mão de obra: <strong>{formatarMoeda(custos.custo_mao_obra)}</strong> · Oportunidade:{" "}
-          <strong>{formatarMoeda(custos.custo_oportunidade)}</strong>
+      {/* Prévia da movimentação de estoque */}
+      {falha ? (
+        <p className="text-[11px] text-slate-600 bg-white border rounded-md p-2 flex items-center gap-2">
+          <PackageX className="w-4 h-4 text-slate-400 shrink-0" /> Descarte: sem movimentação de estoque.
         </p>
+      ) : previa.tipo === "TRANSFORMA" ? (
+        <div
+          className={`text-[11px] bg-white border rounded-md p-2 space-y-1 ${
+            previa.semSaldo ? "border-red-300" : "border-emerald-200"
+          }`}
+        >
+          <p className="font-bold uppercase text-slate-600 flex items-center gap-1">
+            <PackageCheck className="w-4 h-4 text-emerald-600" /> Movimentação de estoque ao concluir
+          </p>
+          <p className="flex flex-wrap items-center gap-1 text-slate-700">
+            <span className="text-red-700 font-semibold">Baixa 1× {previa.origem}</span>
+            {previa.saldoOrigem != null && (
+              <span className="text-slate-500">(saldo {formatarQuantidade(previa.saldoOrigem)})</span>
+            )}
+            <ArrowRight className="w-3 h-3 text-slate-400" />
+            <span className="text-emerald-700 font-semibold">Entrada 1× {previa.final}</span>
+          </p>
+          <p className="text-slate-500">
+            Custo da entrada: carcaça + insumos + mão de obra (o custo de oportunidade não entra).
+          </p>
+          {previa.semSaldo && (
+            <p className="text-red-700 font-semibold flex items-start gap-1">
+              <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              Carcaça sem saldo em estoque: a conclusão será bloqueada. Lance a entrada da carcaça antes de concluir.
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="text-[11px] text-slate-600 bg-white border rounded-md p-2 flex items-center gap-2">
+          <PackageX className="w-4 h-4 text-slate-400 shrink-0" /> {previa.motivo}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="text-[11px] text-slate-700 space-y-0.5">
+          <p>
+            Insumos <strong>{formatarMoeda(custos.custo_insumos)}</strong> + Mão de obra{" "}
+            <strong>{formatarMoeda(custos.custo_mao_obra)}</strong> = Custo real{" "}
+            <strong className="text-slate-900">{formatarMoeda(custos.custo_real)}</strong>
+          </p>
+          <p className="text-slate-500">
+            Oportunidade (à parte): <strong>{formatarMoeda(custos.custo_oportunidade)}</strong>
+            {peloCronometro && " · estimativa; o servidor calcula pelo valor/hora de cada apontamento"}
+          </p>
+        </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => setAberto(false)} disabled={finalizar.isPending}>
             Cancelar
@@ -167,6 +254,7 @@ export function AcoesItem({ ordem, item }: Props) {
                   itemId: item.id,
                   resultado,
                   tempoMin: tempoNum,
+                  tempoPeloCronometro: peloCronometro,
                   servicoExecutado: servico,
                   laudo,
                   semCondicoes,

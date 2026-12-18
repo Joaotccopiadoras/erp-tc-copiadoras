@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ClipboardList, History, LayoutDashboard, Plus, Recycle } from "lucide-react";
+import { ClipboardList, FileCog, FlaskConical, History, LayoutDashboard, Plus, Recycle } from "lucide-react";
 import AppLayout from "@/shared/components/layout/AppLayout";
 import { Button } from "@/shared/components/ui/button";
 import type { RequisicaoDemanda } from "@/entities/requisicao";
@@ -9,13 +9,17 @@ import { OsrGradeFinalizadas } from "@/widgets/osr-grade-finalizadas";
 import { DemandasRequisicao } from "@/widgets/osr-demandas-requisicao";
 import { OsrDetalhe } from "@/widgets/osr-detalhe-ordem";
 import { HistoricoAtivo } from "@/widgets/osr-historico-ativo";
+import { FichasTecnicasPainel } from "@/widgets/osr-fichas-tecnicas";
+import { BancadaPainel } from "@/widgets/osr-bancada";
 
-type Aba = "painel" | "demandas" | "ativos";
+type Aba = "painel" | "demandas" | "ativos" | "bancada" | "fichas";
 
 const ABAS: { id: Aba; rotulo: string; icone: typeof LayoutDashboard; cor: string }[] = [
   { id: "painel", rotulo: "Painel de OSR", icone: LayoutDashboard, cor: "text-blue-700" },
   { id: "demandas", rotulo: "Demandas (Requisições)", icone: ClipboardList, cor: "text-indigo-700" },
   { id: "ativos", rotulo: "Ativos & Histórico", icone: History, cor: "text-emerald-700" },
+  { id: "bancada", rotulo: "Bancada", icone: FlaskConical, cor: "text-emerald-700" },
+  { id: "fichas", rotulo: "Fichas técnicas", icone: FileCog, cor: "text-violet-700" },
 ];
 
 export default function RecondicionamentoPage() {
@@ -39,7 +43,7 @@ export default function RecondicionamentoPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex bg-slate-100 p-1 rounded-lg">
+            <div className="flex flex-wrap bg-slate-100 p-1 rounded-lg">
               {ABAS.map((a) => (
                 <button
                   key={a.id}
@@ -84,6 +88,10 @@ export default function RecondicionamentoPage() {
           <OsrPainel onAbrirOrdem={setOrdemAbertaId} onVisualizarConcluidas={() => setVerFinalizadas(true)} />
         ) : aba === "demandas" ? (
           <DemandasRequisicao onAbrirOsr={(requisicao) => setAbrindo({ requisicao })} />
+        ) : aba === "bancada" ? (
+          <BancadaPainel />
+        ) : aba === "fichas" ? (
+          <FichasTecnicasPainel />
         ) : (
           <HistoricoAtivo
             ativoSelecionadoId={ativoSelecionadoId}
