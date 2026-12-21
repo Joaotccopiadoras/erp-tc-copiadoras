@@ -2,7 +2,6 @@ export type OsrStatus = "Pendente" | "Em Andamento" | "Concluída" | "Cancelada"
 export type OsrItemStatus = "Pendente" | "Em Andamento" | "Concluído" | "Descartado";
 export type OsrAtivoStatus = "Em Recondicionamento" | "Disponível" | "Descartado";
 export type OrigemCarcaca = "OR" | "CO";
-export type OsrPrioridade = "Baixa" | "Normal" | "Urgente" | "Emergência";
 export type TipoItem = "Suprimento" | "Peça";
 export type PrimeiroRecondicionamento = "SIM" | "NÃO" | "INDEFINIDO";
 /** Dono da carcaça (independe do cliente de origem): base da transformação de estoque (Fase 3). */
@@ -15,12 +14,8 @@ export type ModoLancamentoInsumo = "QUANTIDADE" | "SALDO_RESTANTE";
 export type ViaPdfOsr = "OPERACIONAL" | "GERENCIAL" | "COMPROVANTE_ENTREGA";
 /** Origem da OSR: manual, demanda de requisição ou aberta a partir de uma OST. */
 export type OrigemOsr = "Manual" | "Requisição" | "OST";
-/** Destino do produto final recondicionado (só carcaça da empresa). */
-export type DestinoProdutoFinal = "LOCACAO_CAMPO" | "REVENDA_COMERCIAL";
 /** Categoria do anexo: laudo de descarte, antes/depois do serviço ou uso interno. */
 export type CategoriaAnexo = "LAUDO_DESCARTE" | "ANTES_DEPOIS" | "INTERNO";
-/** Classificação da passagem do ativo em relação à anterior (vw_osr_passagens_ativo). */
-export type ClassificacaoPassagem = "RETRABALHO_GARANTIA" | "PREMATURA_PAGINAS" | "DESGASTE_NORMAL";
 
 /** OST (srv_ordens_servico) resumida, como aparece na OSR. */
 export interface OsrOstRef {
@@ -30,13 +25,6 @@ export interface OsrOstRef {
   equipamento?: string | null;
   numero_serie?: string | null;
   status?: string | null;
-}
-
-/** Equipamento do parque (srv_equipamentos) resumido. */
-export interface OsrEquipamentoRef {
-  id: string;
-  numero_serie: string;
-  patrimonio: string | null;
 }
 
 export interface OsrProdutoRef {
@@ -120,28 +108,15 @@ export interface OsrItem {
   custo_carcaca: number | null;
   ficha_tecnica_id: string | null;
   produto_final_id: string | null;
+  /** Nome do produto final guardado em texto (Logística F1/E0). */
+  produto_final_nome: string | null;
   mov_saida_carcaca_id: string | null;
   mov_entrada_final_id: string | null;
   estoque_movimentado_em: string | null;
-  /** Fase 4: onde o ativo foi recolhido (OST, equipamento e contador de páginas). */
-  ost_recolhimento_id: string | null;
-  equipamento_recolhimento_id: string | null;
-  contador_retorno: number | null;
-  /** Fase 4: onde foi reinstalado depois de concluído. */
-  ost_reinstalacao_id: string | null;
-  equipamento_reinstalacao_id: string | null;
-  contador_saida: number | null;
-  /** Garantia da passagem em dias (padrão de osr_parametros). */
-  prazo_garantia_dias: number | null;
-  destino_produto_final: DestinoProdutoFinal | null;
   /** Descartado na triagem, sem cobrança de mão de obra. */
   condenado_triagem: boolean;
   criado_em: string;
   ativo?: OsrAtivo | null;
-  ost_recolhimento?: OsrOstRef | null;
-  equipamento_recolhimento?: OsrEquipamentoRef | null;
-  ost_reinstalacao?: OsrOstRef | null;
-  equipamento_reinstalacao?: OsrEquipamentoRef | null;
   defeito?: Pick<OsrDefeito, "id" | "codigo" | "descricao"> | null;
 }
 
@@ -153,7 +128,6 @@ export interface OsrOrdem {
   cliente_id: string | null;
   tecnico_id: string | null;
   status: OsrStatus;
-  prioridade: OsrPrioridade;
   origem: OrigemOsr;
   data_abertura: string;
   data_inicio: string | null;
@@ -239,6 +213,8 @@ export interface OsrHistoricoItem extends OsrItem {
     id: string;
     quantidade: number;
     unidade_medida: UnidadeMedida;
+    /** Nome guardado quando o produto saiu do catálogo. */
+    produto_nome: string | null;
     produto: OsrProdutoRef | null;
   }[];
 }
@@ -248,7 +224,6 @@ export interface OsrOrdemBusca {
   id: string;
   numero_osr: number;
   status: OsrStatus;
-  prioridade: OsrPrioridade;
   origem: OrigemOsr;
   cliente_id: string | null;
   tecnico_id: string | null;
@@ -341,7 +316,9 @@ export interface OsrItemInsumo {
   ordem_id: string;
   item_id: string;
   lote_id: string;
-  produto_id: string;
+  produto_id: string | null;
+  /** Nome guardado quando o produto saiu do catálogo (Logística F1/E0). */
+  produto_nome: string | null;
   quantidade: number;
   unidade_medida: UnidadeMedida;
   custo_unitario: number;
@@ -454,41 +431,6 @@ export interface OsrPdfVersao {
   removido_motivo: string | null;
 }
 
-/** Passagem do ativo pelo recondicionamento (view vw_osr_passagens_ativo). */
-export interface OsrPassagemAtivo {
-  item_id: string;
-  ativo_id: string;
-  ordem_id: string;
-  numero_osr: number;
-  status: OsrItemStatus;
-  passagem: number;
-  data_entrada: string;
-  data_saida: string | null;
-  ost_recolhimento_id: string | null;
-  ost_recolhimento_numero: number | null;
-  equipamento_recolhimento_id: string | null;
-  equipamento_recolhimento_serie: string | null;
-  contador_retorno: number | null;
-  ost_reinstalacao_id: string | null;
-  ost_reinstalacao_numero: number | null;
-  equipamento_reinstalacao_id: string | null;
-  equipamento_reinstalacao_serie: string | null;
-  contador_saida: number | null;
-  prazo_garantia_dias: number | null;
-  /** AAAA-MM-DD (fuso de Belém). */
-  garantia_ate: string | null;
-  destino_produto_final: DestinoProdutoFinal | null;
-  condenado_triagem: boolean;
-  anterior_item_id: string | null;
-  dias_desde_anterior: number | null;
-  paginas_rodadas: number | null;
-  rendimento_esperado: number | null;
-  pct_rendimento: number | null;
-  pct_rendimento_minimo: number;
-  /** null = primeira passagem (ou a anterior não foi concluída). */
-  classificacao: ClassificacaoPassagem | null;
-}
-
 /** OSR ligada a uma OST (view vw_osr_vinculos_ost). */
 export interface OsrVinculoOst {
   ost_id: string;
@@ -497,9 +439,6 @@ export interface OsrVinculoOst {
   status: OsrStatus;
   data_abertura: string;
   data_conclusao: string | null;
-  aberta_pela_ost: boolean;
-  itens_recolhidos: number;
-  itens_reinstalados: number;
 }
 
 /** Status de um envio de e-mail ao cliente (osr_notificacoes). */

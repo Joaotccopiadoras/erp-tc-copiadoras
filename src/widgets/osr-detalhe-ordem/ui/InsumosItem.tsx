@@ -36,7 +36,7 @@ export function InsumosItem({ item, consumos, sugestoes, editavel }: Props) {
           {consumos.map((c) => (
             <li key={c.id} className="py-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
               <span className="min-w-0 truncate">
-                <strong>{c.produto?.nome ?? "Insumo"}</strong> · {formatarQuantidade(c.quantidade, c.unidade_medida)}
+                <strong>{c.produto?.nome ?? c.produto_nome ?? "Insumo"}</strong> · {formatarQuantidade(c.quantidade, c.unidade_medida)}
                 {c.modo_lancamento === "SALDO_RESTANTE" && (
                   <span className="text-slate-400"> (pelo saldo restante)</span>
                 )}

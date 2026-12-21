@@ -49,7 +49,7 @@ function ChipsInsumos({ h }: { h: OsrHistoricoItem }) {
     <div className="flex flex-wrap gap-1">
       {h.insumos.map((i) => (
         <span key={i.id} className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
-          {i.produto?.nome ?? "Insumo"} · {formatarQuantidade(i.quantidade, i.unidade_medida)}
+          {i.produto?.nome ?? i.produto_nome ?? "Insumo"} · {formatarQuantidade(i.quantidade, i.unidade_medida)}
         </span>
       ))}
     </div>

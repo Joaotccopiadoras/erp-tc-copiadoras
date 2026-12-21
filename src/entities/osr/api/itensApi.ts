@@ -20,7 +20,7 @@ export function buscarHistoricoAtivo(ativoId: string): BuscaPaginada<OsrHistoric
          ordem:osr_ordens!ordem_id(id, numero_osr, status, data_abertura, data_conclusao,
            tecnico:rh_colaboradores!tecnico_id(nome, sigla_tecnico)),
          defeito:osr_defeitos!defeito_id(id, codigo, descricao),
-         insumos:osr_itens_insumos(id, quantidade, unidade_medida, produto:log_produtos!produto_id(id, nome, sku))`,
+         insumos:osr_itens_insumos(id, quantidade, unidade_medida, produto_nome, produto:log_produtos!produto_id(id, nome, sku))`,
         { count: "exact" },
       )
       .eq("ativo_id", ativoId)

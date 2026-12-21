@@ -58,7 +58,7 @@ export const buscarRequisicoesInsumoAReceber: BuscaPaginada<RequisicaoInsumoOsr>
 };
 
 const COLUNAS_REQUISICAO =
-  "id, setor_solicitante, colaborador_nome, produto_id, produto_texto, quantidade, prioridade, motivo_aplicacao, status, criado_em, data_atendimento, observacoes_atendimento, documento_ref, osr_ordem_id, produto:log_produtos(id, nome, sku, estoque_atual)";
+  "id, setor_solicitante, colaborador_nome, produto_id, produto_texto, quantidade, prioridade, motivo_aplicacao, status, criado_em, data_atendimento, observacoes_atendimento, documento_ref, osr_ordem_id, produto:log_produtos(id, nome, sku, estoque_atual, unidade_medida)";
 
 /**
  * Requisições internas, 15 por página, mais recentes primeiro.

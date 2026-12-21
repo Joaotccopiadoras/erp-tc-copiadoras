@@ -39,7 +39,7 @@ export default function Logistica() {
     setCarregando(true);
     const [prodRes, locaisRes] = await Promise.all([
       supabase.from('log_produtos').select('*').order('nome', { ascending: true }),
-      supabase.from('log_locais').select('*').order('nome')
+      supabase.from('log_locais_estoque').select('*').order('ordem').order('nome')
     ]);
     if (prodRes.data) setProdutos(prodRes.data);
     if (locaisRes.data) setLocaisEstoque(locaisRes.data);

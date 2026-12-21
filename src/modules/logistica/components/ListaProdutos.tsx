@@ -9,6 +9,7 @@ import {
 import { supabase } from "@/shared/lib/supabase/client";
 import { useExportacaoN8N } from "@/shared/hooks/useExportN8N";
 import { SearchModal, SearchModalItem } from "@/shared/components/ui/SearchModal";
+import { CONDICOES_PRODUTO, rotuloCondicao } from "@/entities/produto";
 
 interface ListaProdutosProps {
   produtos: any[];
@@ -112,7 +113,7 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
 
   useEffect(() => {
     const fetchDadosAuxiliares = async () => {
-      const { data: locais } = await supabase.from('log_locais').select('*').order('nome');
+      const { data: locais } = await supabase.from('log_locais_estoque').select('*').order('ordem').order('nome');
       if (locais) setLocaisEstoque(locais);
       
       const { data: { user } } = await supabase.auth.getUser();
@@ -400,7 +401,7 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
               <div className="space-y-2">
                 <label className="text-sm font-medium">Novo Valor:</label>
                 {loteCampo === "condicao" ? (
-                  <Input value={loteValor} onChange={e => setLoteValor(e.target.value)} placeholder="Ex: Novo, Usado..." />
+                  <Select value={loteValor || undefined} onValueChange={setLoteValor}><SelectTrigger className="bg-white"><SelectValue placeholder="Selecione a condição" /></SelectTrigger><SelectContent>{CONDICOES_PRODUTO.map((c) => (<SelectItem key={c.valor} value={c.valor}>{c.rotulo}</SelectItem>))}</SelectContent></Select>
                 ) : (
                   <div onClick={() => setModalLoteAberto(true)} className="flex items-center justify-between h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 cursor-pointer hover:border-indigo-400 hover:ring-1 hover:ring-indigo-100 transition-all">
                     <span className={loteValor ? "text-slate-800" : "text-slate-400"}>{loteValor || `Selecionar ${loteCampo}...`}</span>
@@ -440,7 +441,7 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
                <span className="truncate">{filtroFabricante === "todos" ? "Fabricante" : filtroFabricante}</span>
                <Search className="w-3 h-3 text-slate-400 shrink-0" />
             </div>
-            <Select value={filtroCondicao} onValueChange={setFiltroCondicao}><SelectTrigger className="w-[150px] bg-white z-[99999] text-xs"><SelectValue placeholder="Condição" /></SelectTrigger><SelectContent className="bg-white z-[99999]"><SelectItem value="todas">Condição (Todas)</SelectItem>{condicoesUnicas.map((cond, idx) => (<SelectItem key={idx} value={cond as string}>{cond as string}</SelectItem>))}</SelectContent></Select>
+            <Select value={filtroCondicao} onValueChange={setFiltroCondicao}><SelectTrigger className="w-[150px] bg-white z-[99999] text-xs"><SelectValue placeholder="Condição" /></SelectTrigger><SelectContent className="bg-white z-[99999]"><SelectItem value="todas">Condição (Todas)</SelectItem>{condicoesUnicas.map((cond, idx) => (<SelectItem key={idx} value={cond as string}>{rotuloCondicao(cond as string)}</SelectItem>))}</SelectContent></Select>
             <div onClick={() => setModalBuscaFamilia(true)} className="flex items-center justify-between w-[150px] h-9 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 cursor-pointer hover:border-indigo-400">
                <span className="truncate">{filtroFamilia === "todas" ? "Família" : filtroFamilia}</span>
                <Search className="w-3 h-3 text-slate-400 shrink-0" />
@@ -467,7 +468,7 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-xs font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded border">{prod.sku || "S/N"}</span>
-                        {prod.condicao && <span className="text-xs text-slate-500 italic">{prod.condicao}</span>}
+                        {prod.condicao && <span className="text-xs text-slate-500 italic">{rotuloCondicao(prod.condicao)}</span>}
                       </div>
                       <h3 className="font-semibold text-slate-800">{prod.nome}</h3>
                       <p className="text-sm text-slate-500 flex gap-2 items-center flex-wrap"><span>{prod.categoria}</span>{prod.familia && <span>• {prod.familia}</span>}</p>

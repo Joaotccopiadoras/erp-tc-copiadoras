@@ -238,7 +238,7 @@ export default function ConfiguracoesPage() {
       case "centros": return "fin_centros_custo";
       case "segmentos": return "fin_segmentos_negocio";
       case "formas": return "fin_formas_pagamento";
-      case "locais": return "log_locais";
+      case "locais": return "log_locais_estoque";
       default: return "";
     }
   };
