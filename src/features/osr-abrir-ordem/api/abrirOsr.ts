@@ -41,9 +41,11 @@ export async function abrirOsr(input: AbrirOsrInput): Promise<OsrCriada> {
     p_ordem: {
       cliente_id: input.clienteId,
       tecnico_id: input.tecnicoId,
-      prioridade: input.prioridade,
+      // Prioridade saiu da interface; o banco continua recebendo o padrão
+      prioridade: "Normal",
       observacoes: input.observacoes,
       requisicao_id: input.requisicaoId,
+      ost_id: input.ostId,
     },
     p_itens: mapearItensRpc(input.itens, input.clienteId),
   });

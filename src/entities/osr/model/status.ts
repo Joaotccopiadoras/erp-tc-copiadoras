@@ -1,4 +1,5 @@
 import type {
+  CategoriaAnexo,
   OrigemCarcaca,
   OsrAtivoStatus,
   OsrItemStatus,
@@ -6,6 +7,7 @@ import type {
   OsrStatus,
   PrimeiroRecondicionamento,
   PropriedadeCarcaca,
+  StatusEnvioNotificacao,
   TipoItem,
   UnidadeMedida,
   ViaPdfOsr,
@@ -41,7 +43,24 @@ export const UNIDADE_MEDIDA_LABEL: Record<UnidadeMedida, string> = {
 export const VIA_PDF_LABEL: Record<ViaPdfOsr, string> = {
   OPERACIONAL: "Via Operacional",
   GERENCIAL: "Via Gerencial",
+  COMPROVANTE_ENTREGA: "Comprovante de entrega",
 };
+
+export const CATEGORIAS_ANEXO: CategoriaAnexo[] = ["INTERNO", "ANTES_DEPOIS", "LAUDO_DESCARTE"];
+
+/** Nº do documento no Comercial (mesmo formato da tela Comercial). */
+export function formatarNumeroPedido(numero: number | null | undefined): string {
+  return `PED-${String(numero ?? 0).padStart(4, "0")}`;
+}
+
+export const CATEGORIA_ANEXO_LABEL: Record<CategoriaAnexo, string> = {
+  LAUDO_DESCARTE: "Laudo de descarte",
+  ANTES_DEPOIS: "Antes/depois",
+  INTERNO: "Interno",
+};
+
+/** Mínimo de caracteres do motivo de condenação na triagem (igual à RPC). */
+export const MIN_MOTIVO_CONDENACAO = 5;
 
 /** Prioridades aceitas em log_requisicoes (tela legada de Requisições). */
 export const PRIORIDADES_REQUISICAO = ["Normal", "Urgente", "Emergência"] as const;
@@ -102,13 +121,6 @@ export const OSR_ATIVO_STATUS_CLASSES: Record<OsrAtivoStatus, string> = {
   Descartado: "bg-red-100 text-red-700 border-red-300",
 };
 
-export const OSR_PRIORIDADE_CLASSES: Record<OsrPrioridade, string> = {
-  Baixa: "bg-slate-100 text-slate-600",
-  Normal: "bg-slate-100 text-slate-700",
-  Urgente: "bg-amber-100 text-amber-700",
-  Emergência: "bg-red-100 text-red-700",
-};
-
 /** OSR-000123 */
 export function formatarNumeroOsr(numero: number | null | undefined): string {
   return `OSR-${String(numero ?? 0).padStart(6, "0")}`;
@@ -121,3 +133,17 @@ export function itemFinalizado(status: OsrItemStatus): boolean {
 
 /** Reincidência: 2 ou mais OSR do mesmo ativo nos últimos 90 dias. */
 export const LIMITE_REINCIDENCIA_90D = 2;
+
+/** Envios de e-mail ao cliente: rótulo e cor do selo. */
+export const STATUS_ENVIO_LABEL: Record<StatusEnvioNotificacao, string> = {
+  PENDENTE: "Enviando",
+  ENVIADO: "Enviado",
+  FALHA: "Falhou",
+};
+export const STATUS_ENVIO_CLASSE: Record<StatusEnvioNotificacao, string> = {
+  PENDENTE: "bg-amber-50 text-amber-800 border-amber-200",
+  ENVIADO: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  FALHA: "bg-red-50 text-red-700 border-red-200",
+};
+/** Reenvio depois de um e-mail já enviado: motivo obrigatório (mesmo mínimo do banco). */
+export const MIN_MOTIVO_REENVIO = 5;

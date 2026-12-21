@@ -2,7 +2,6 @@ import { Calendar, HardHat, Layers } from "lucide-react";
 import { formatarData } from "@/shared/lib/format";
 import { formatarNumeroOsr } from "../model/status";
 import type { OsrOrdemResumo } from "../model/types";
-import { OsrPrioridadeBadge } from "./OsrStatusBadge";
 
 interface Props {
   ordem: OsrOrdemResumo;
@@ -18,10 +17,7 @@ export function OsrCard({ ordem, onClick }: Props) {
       onClick={onClick}
       className="w-full text-left bg-white p-3 rounded-xl border border-slate-200 shadow-sm hover:border-indigo-300 hover:ring-1 hover:ring-indigo-100 transition-all space-y-2"
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-black font-mono text-slate-500">{formatarNumeroOsr(ordem.numero_osr)}</span>
-        <OsrPrioridadeBadge prioridade={ordem.prioridade} />
-      </div>
+      <span className="block text-[11px] font-black font-mono text-slate-500">{formatarNumeroOsr(ordem.numero_osr)}</span>
       <p className="font-bold text-sm text-slate-800 line-clamp-1" title={cliente}>
         {cliente}
       </p>
@@ -41,6 +37,7 @@ export function OsrCard({ ordem, onClick }: Props) {
         {ordem.origem === "Requisição" && (
           <span className="text-[10px] font-bold uppercase text-indigo-600">via requisição</span>
         )}
+        {ordem.origem === "OST" && <span className="text-[10px] font-bold uppercase text-sky-700">via OST</span>}
       </div>
     </button>
   );

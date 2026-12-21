@@ -8,12 +8,14 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { 
   Lock, Settings, UserPlus, Users, Wrench, Printer, Database, 
   Activity, Webhook, Trash2, Edit2, Loader2, Eye, EyeOff, Save, Link,
-  Briefcase
+  Briefcase, Mail
 } from "lucide-react";
 import { 
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue 
 } from "@/shared/components/ui/select";
 import TabLogs from "../components/TabLogs";
+import { EVENTOS_WEBHOOK, eventoWebhook as definicaoEventoWebhook, rotuloEventoWebhook, urlWebhookValida } from "../model/eventosWebhook";
+import { ModeloEmailDialog } from "../components/ModeloEmailDialog";
 import QuadroColaboradores from "@/modules/rh/components/QuadroColaboradores";
 
 export default function Configuracoes() {
@@ -38,6 +40,9 @@ export default function Configuracoes() {
   const [eventoWebhook, setEventoWebhook] = useState("");
   const [urlWebhook, setUrlWebhook] = useState("");
   const [salvandoWebhook, setSalvandoWebhook] = useState(false);
+  // Evento cujo modelo de e-mail está aberto (Configurar modelo de e-mail)
+  const [modeloEmailEvento, setModeloEmailEvento] = useState<string | null>(null);
+  const eventoModeloEmail = modeloEmailEvento ? definicaoEventoWebhook(modeloEmailEvento) : undefined;
 
   useEffect(() => {
     verificarAcessoAdmin();
@@ -158,10 +163,13 @@ export default function Configuracoes() {
   const removerUsuario = async (id: string) => {
     if (!window.confirm("Tem certeza que deseja revogar o acesso deste usuário?")) return;
     const { error } = await supabase.from("permissoes").delete().eq("id", id);
-    if (!error) {
-      toast({ title: "Removido", description: "Acesso revogado com sucesso." });
-      carregarDadosSeguranca();
+    if (error) {
+      // Ex.: trigger anti-lockout ("último administrador da empresa")
+      toast({ title: "Não foi possível revogar", description: error.message, variant: "destructive" });
+      return;
     }
+    toast({ title: "Removido", description: "Acesso revogado com sucesso." });
+    carregarDadosSeguranca();
   };
 
   const salvarConfiguracoesRBAC = async () => {
@@ -194,13 +202,17 @@ export default function Configuracoes() {
   const salvarWebhook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nomeWebhook || !eventoWebhook || !urlWebhook) return alert("Preencha todos os campos do webhook.");
+    if (!urlWebhookValida(urlWebhook)) {
+      toast({ title: "URL inválida", description: "Use o endereço completo com https:// (conexão segura).", variant: "destructive" });
+      return;
+    }
     
     setSalvandoWebhook(true);
     try {
       const { error } = await supabase.from('sistema_webhooks').insert([{
         nome: nomeWebhook,
         evento: eventoWebhook,
-        url: urlWebhook,
+        url: urlWebhook.trim(),
         ativo: true
       }]);
       if (error) throw error;
@@ -217,7 +229,8 @@ export default function Configuracoes() {
 
   const removerWebhook = async (id: string) => {
     if (!window.confirm("Remover esta automação? O n8n deixará de receber os dados deste evento.")) return;
-    await supabase.from('sistema_webhooks').delete().eq('id', id);
+    const { error } = await supabase.from('sistema_webhooks').delete().eq('id', id);
+    if (error) toast({ title: "Não foi possível remover", description: error.message, variant: "destructive" });
     carregarWebhooks();
   };
 
@@ -354,17 +367,16 @@ export default function Configuracoes() {
                     <div className="md:col-span-3 space-y-2">
                       <label className="text-xs font-bold text-slate-500 uppercase">Aguardar pelo Evento</label>
                       <Select value={eventoWebhook} onValueChange={setEventoWebhook} required>
-                        <SelectTrigger className="bg-slate-50 z-[99999]"><SelectValue placeholder="Selecione o evento..."/></SelectTrigger>
-                        <SelectContent className="bg-white z-[99999]">
-                          <SelectItem value="exportacao_relatorio">Exportação Assíncrona de Relatórios (PDF/Excel)</SelectItem>
-                          <SelectItem value="nova_os_tecnica">Nova OS Técnica Aberta</SelectItem>
-                          <SelectItem value="os_tecnica_concluida">OS Técnica Concluída</SelectItem>
-                          <SelectItem value="nova_osg_grafica">Nova OS Gráfica</SelectItem>
-                          <SelectItem value="osg_grafica_concluida">OS Gráfica Concluída</SelectItem>
-                          <SelectItem value="estoque_minimo">Alerta de Estoque Mínimo</SelectItem>
-                          <SelectItem value="relatorio_financeiro">Exportar Relatório PDF (Assíncrono)</SelectItem>
+                        <SelectTrigger className="bg-slate-50 min-w-0"><SelectValue placeholder="Selecione o evento..."/></SelectTrigger>
+                        <SelectContent>
+                          {EVENTOS_WEBHOOK.map((ev) => (
+                            <SelectItem key={ev.valor} value={ev.valor}>{ev.rotulo}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
+                      {eventoWebhook && webhooks.some((w) => w.evento === eventoWebhook && w.ativo) && (
+                        <p className="text-[11px] text-amber-700">Já existe um gatilho ativo para este evento: o mais recente é o usado.</p>
+                      )}
                     </div>
                     <div className="md:col-span-4 space-y-2">
                       <label className="text-xs font-bold text-slate-500 uppercase">URL do Webhook de Destino</label>
@@ -385,7 +397,7 @@ export default function Configuracoes() {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-100 border-b text-slate-500 text-[10px] uppercase tracking-wider">
-                        <th className="px-4 py-3 font-semibold w-40">Evento Assistido</th>
+                        <th className="px-4 py-3 font-semibold w-64">Evento Assistido</th>
                         <th className="px-4 py-3 font-semibold">Nome da Automação</th>
                         <th className="px-4 py-3 font-semibold">URL de Roteamento</th>
                         <th className="px-4 py-3 font-semibold text-center w-24">Status</th>
@@ -395,7 +407,20 @@ export default function Configuracoes() {
                     <tbody className="divide-y divide-slate-100 text-sm">
                       {webhooks.map((w) => (
                         <tr key={w.id} className="hover:bg-slate-50">
-                          <td className="px-4 py-3 font-mono text-xs font-bold text-orange-600">{w.evento}</td>
+                          <td className="px-4 py-3">
+                            <span className="block text-xs font-semibold text-slate-700">{rotuloEventoWebhook(w.evento)}</span>
+                            <span className="block font-mono text-[10px] font-bold text-orange-600">{w.evento}</span>
+                            {isCurrentUserAdmin && definicaoEventoWebhook(w.evento)?.email && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setModeloEmailEvento(w.evento)}
+                                className="mt-1 h-7 px-2 text-[11px] gap-1 text-orange-700 hover:bg-orange-50"
+                              >
+                                <Mail className="w-3 h-3" /> Configurar modelo de e-mail
+                              </Button>
+                            )}
+                          </td>
                           <td className="px-4 py-3 font-medium text-slate-700">{w.nome}</td>
                           <td className="px-4 py-3 text-slate-500 text-xs truncate max-w-[200px]" title={w.url}>{w.url}</td>
                           <td className="px-4 py-3 text-center">
@@ -412,6 +437,12 @@ export default function Configuracoes() {
                     </tbody>
                   </table>
                 </div>
+                {eventoModeloEmail?.email && (
+                  <ModeloEmailDialog
+                    evento={{ ...eventoModeloEmail, email: eventoModeloEmail.email }}
+                    onFechar={() => setModeloEmailEvento(null)}
+                  />
+                )}
               </div>
             )}
 

@@ -7,7 +7,6 @@ import { Switch } from "@/shared/components/ui/switch";
 import { PAGE_SIZE } from "@/shared/hooks/usePaginatedSearch";
 import { formatarData } from "@/shared/lib/format";
 import {
-  OsrPrioridadeBadge,
   OsrStatusBadge,
   buscarOrdensFinalizadas,
   formatarNumeroOsr,
@@ -166,9 +165,6 @@ export function OsrGradeFinalizadas({ onAbrirOrdem, onVoltar }: Props) {
                   >
                     <td className="px-4 py-2 font-mono font-bold text-slate-700 whitespace-nowrap">
                       {formatarNumeroOsr(o.numero_osr)}
-                      <span className="ml-2 align-middle">
-                        <OsrPrioridadeBadge prioridade={o.prioridade} />
-                      </span>
                     </td>
                     <td className="px-4 py-2 max-w-[260px] truncate" title={nomeClienteLinha(o)}>
                       {nomeClienteLinha(o)}

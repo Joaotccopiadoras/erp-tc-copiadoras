@@ -48,6 +48,8 @@ export function buscarOrdensFinalizadas(filtros: FiltrosOrdensFinalizadas): Busc
 }
 
 const CLIENTE = "id, nome_fantasia, razao_social, codigo_sequencial";
+const OST = "id, numero_os, cliente_nome, equipamento, numero_serie, status";
+const EQUIPAMENTO = "id, numero_serie, patrimonio";
 
 /** Ordens de um status, paginadas no servidor. Busca por nº da OSR ou nome do cliente. */
 export function buscarOrdensPorStatus(status: OsrStatus): BuscaPaginada<OsrOrdemResumo> {
@@ -82,9 +84,15 @@ export async function buscarOrdemDetalhe(id: string): Promise<OsrOrdemDetalhe> {
        cliente:log_clientes!cliente_id(${CLIENTE}),
        tecnico:rh_colaboradores!tecnico_id(id, nome, sigla_tecnico, valor_hora, valor_hora_oportunidade),
        requisicao:log_requisicoes!requisicao_id(id, produto_texto, quantidade, colaborador_nome, setor_solicitante),
+       ost:srv_ordens_servico!ost_id(${OST}),
+       orcamento:com_pedidos_venda!orcamento_id(id, numero_pedido, status, valor_total, documento_ref),
        itens:osr_itens(*,
          ativo:osr_ativos!ativo_id(*, produto:log_produtos!produto_id(id, nome, sku)),
-         defeito:osr_defeitos!defeito_id(id, codigo, descricao))`,
+         defeito:osr_defeitos!defeito_id(id, codigo, descricao),
+         ost_recolhimento:srv_ordens_servico!ost_recolhimento_id(${OST}),
+         equipamento_recolhimento:srv_equipamentos!equipamento_recolhimento_id(${EQUIPAMENTO}),
+         ost_reinstalacao:srv_ordens_servico!ost_reinstalacao_id(${OST}),
+         equipamento_reinstalacao:srv_equipamentos!equipamento_reinstalacao_id(${EQUIPAMENTO}))`,
     )
     .eq("id", id)
     .order("criado_em", { referencedTable: "itens", ascending: true })

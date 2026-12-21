@@ -17,42 +17,26 @@ export interface SalvarFichaInput {
 }
 
 /**
- * Grava a ficha e sincroniza os insumos (upsert por ficha+produto, remove os retirados).
- * tenant_id: default da tabela (ficha) e herdado da ficha por trigger (insumos).
+ * Grava cabeçalho e insumos previstos numa única transação no banco
+ * (fn_osr_salvar_ficha_tecnica): ou tudo é salvo, ou nada muda.
  */
 export async function salvarFicha(input: SalvarFichaInput): Promise<string> {
-  const cabecalho = {
-    produto_origem_id: input.produto_origem_id,
-    produto_final_id: input.produto_final_id,
-    tempo_padrao_min: input.tempo_padrao_min,
-    observacoes: input.observacoes,
-  };
-
-  let fichaId = input.id ?? null;
-  if (fichaId) {
-    const { error } = await db.from("osr_fichas_tecnicas").update(cabecalho).eq("id", fichaId);
-    if (error) throw error;
-  } else {
-    const { data, error } = await db.from("osr_fichas_tecnicas").insert(cabecalho).select("id").single();
-    if (error) throw error;
-    fichaId = (data as { id: string }).id;
-  }
-
-  const produtos = input.insumos.map((i) => i.produto_id);
-  let remover = db.from("osr_fichas_tecnicas_insumos").delete().eq("ficha_id", fichaId);
-  if (produtos.length > 0) remover = remover.not("produto_id", "in", `(${produtos.join(",")})`);
-  const { error: erroRemover } = await remover;
-  if (erroRemover) throw erroRemover;
-
-  if (input.insumos.length > 0) {
-    const { error } = await db.from("osr_fichas_tecnicas_insumos").upsert(
-      input.insumos.map((i) => ({ ...i, ficha_id: fichaId })),
-      { onConflict: "ficha_id,produto_id" },
-    );
-    if (error) throw error;
-  }
-
-  return fichaId as string;
+  const { data, error } = await db.rpc("fn_osr_salvar_ficha_tecnica", {
+    p_ficha_id: input.id ?? null,
+    p_cabecalho: {
+      produto_origem_id: input.produto_origem_id,
+      produto_final_id: input.produto_final_id,
+      tempo_padrao_min: input.tempo_padrao_min,
+      observacoes: input.observacoes,
+    },
+    p_insumos: input.insumos.map((i) => ({
+      produto_id: i.produto_id,
+      quantidade_prevista: i.quantidade_prevista,
+      unidade_medida: i.unidade_medida,
+    })),
+  });
+  if (error) throw error;
+  return data as string;
 }
 
 /** Ativa / desativa a ficha (exclusão física é restrita a administradores). */

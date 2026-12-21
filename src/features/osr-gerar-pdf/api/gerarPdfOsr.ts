@@ -1,47 +1,25 @@
-import { db } from "@/shared/lib/supabase/db";
-import { postarWebhookN8n, resolverWebhookN8n } from "@/shared/lib/n8n";
-import type { OsrPayloadPdf, ViaPdfOsr } from "@/entities/osr";
+import { invocarFuncao } from "@/shared/lib/supabase/funcoes";
+import type { ViaPdfOsr } from "@/entities/osr";
 
-/** Evento do gatilho em Configurações > Gatilhos (alternativa à variável de ambiente). */
+/** Evento do gatilho em Configurações > Gatilhos e Webhooks. */
 export const EVENTO_WEBHOOK_PDF_OSR = "osr_gerar_pdf";
-export const VARIAVEL_WEBHOOK_PDF_OSR = "VITE_N8N_OSR_PDF_WEBHOOK_URL";
-
-const URL_AMBIENTE = (import.meta.env.VITE_N8N_OSR_PDF_WEBHOOK_URL as string | undefined) ?? null;
-
-export function obterWebhookPdfOsr(): Promise<string | null> {
-  return resolverWebhookN8n(EVENTO_WEBHOOK_PDF_OSR, URL_AMBIENTE);
-}
-
-/** Resposta esperada do n8n: caminho no bucket (destino.storage_path) ou URL pública. */
-interface RespostaPdfN8n {
-  storage_path?: string | null;
-  file_url?: string | null;
-}
+/** Código devolvido pela Edge Function quando não há gatilho ativo. */
+export const CODIGO_WEBHOOK_NAO_CONFIGURADO = "WEBHOOK_NAO_CONFIGURADO";
 
 export interface PdfOsrGerado {
   via: ViaPdfOsr;
   versao: number;
   arquivo: string;
+  /** URL assinada temporária do PDF. */
+  url: string;
+  /** Versões antigas apagadas do bucket pela retenção. */
+  removidos: number;
 }
 
 /**
- * 1) fn_osr_payload_pdf monta o payload no servidor (Operacional sem custos);
- * 2) o n8n gera o PDF no Gotenberg e salva em destino.storage_path;
- * 3) fn_osr_registrar_pdf grava o arquivo, a data e incrementa pdf_versao.
+ * Gera o PDF pela Edge Function osr-n8n: o servidor monta o payload, chama o
+ * n8n com assinatura HMAC, registra a versão e aplica a retenção.
  */
-export async function gerarPdfOsr(ordemId: string, via: ViaPdfOsr, webhookUrl: string): Promise<PdfOsrGerado> {
-  const { data: payload, error } = await db.rpc("fn_osr_payload_pdf", { p_ordem_id: ordemId, p_via: via });
-  if (error) throw error;
-
-  const resposta = await postarWebhookN8n<RespostaPdfN8n | null>(webhookUrl, payload as OsrPayloadPdf);
-  const arquivo = (resposta?.storage_path ?? resposta?.file_url ?? "").trim();
-  if (!arquivo) throw new Error("O n8n não devolveu storage_path nem file_url do PDF gerado.");
-
-  const { data, error: erroRegistro } = await db.rpc("fn_osr_registrar_pdf", {
-    p_ordem_id: ordemId,
-    p_via: via,
-    p_arquivo: arquivo,
-  });
-  if (erroRegistro) throw erroRegistro;
-  return data as PdfOsrGerado;
+export function gerarPdfOsr(ordemId: string, via: ViaPdfOsr): Promise<PdfOsrGerado> {
+  return invocarFuncao<PdfOsrGerado>("osr-n8n", { acao: "gerar_pdf", ordem_id: ordemId, via });
 }

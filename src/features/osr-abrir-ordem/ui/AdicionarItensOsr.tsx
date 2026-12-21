@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { toast } from "@/shared/hooks/use-toast";
 import { mensagemErro } from "@/shared/lib/supabase/db";
 import type { ClienteResumo } from "@/entities/cliente";
 import type { OsrOrdemDetalhe } from "@/entities/osr";
-import { novoItemRascunho, prefixoSeriePrevia, type ItemRascunho } from "../model/types";
+import { novoItemRascunho, type ItemRascunho } from "../model/types";
 import { useAdicionarItensOsr, validarItens } from "../model/useAbrirOsr";
 import { ItensRascunhoEditor } from "./ItensRascunhoEditor";
 
@@ -21,10 +21,6 @@ export function AdicionarItensOsr({ ordem, onConcluido, onCancelar }: Props) {
   const adicionar = useAdicionarItensOsr();
 
   const clienteCabecalho: ClienteResumo | null = ordem.cliente ? { ...ordem.cliente, cnpj_cpf: null } : null;
-  const prefixoPrevia = useMemo(
-    () => prefixoSeriePrevia(ordem.tecnico?.sigla_tecnico, ordem.cliente?.codigo_sequencial),
-    [ordem.tecnico, ordem.cliente],
-  );
 
   const salvar = () => {
     const erro = validarItens(
@@ -56,7 +52,6 @@ export function AdicionarItensOsr({ ordem, onConcluido, onCancelar }: Props) {
         itens={itens}
         setItens={setItens}
         clienteCabecalho={clienteCabecalho}
-        prefixoPrevia={prefixoPrevia}
       />
       <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-3 border-t">
         <Button variant="outline" onClick={onCancelar} disabled={adicionar.isPending}>

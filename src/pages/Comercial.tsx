@@ -6,6 +6,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Briefcase, ShoppingBag, FileText, Printer, CheckCircle2, Plus, Search, Trash2, DollarSign, ArrowRight, Users, Percent, Calculator, FileCheck, PackageMinus, Landmark } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
 
+/** Selo do documento de origem (ex.: orçamento gerado pelo Recondicionamento, OSR-000123). */
+function OrigemBadge({ documentoRef }: { documentoRef?: string | null }) {
+  if (!documentoRef) return null;
+  return (
+    <span className="inline-block mt-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 font-sans tracking-normal">
+      Origem: {documentoRef}
+    </span>
+  );
+}
+
 type ItemVenda = {
   id: string;
   produtoId: string;
@@ -212,6 +222,8 @@ export default function Comercial() {
       if (!itensDoPedido || itensDoPedido.length === 0) return alert("Pedido sem itens.");
 
       for (const item of itensDoPedido) {
+        // Linha de serviço (ex.: orçamento do Recondicionamento) não movimenta estoque
+        if (!(item as unknown as { produto_id: string | null }).produto_id) continue;
         const { data: prodData } = await supabase.from('log_produtos').select('estoque_atual').eq('id', item.produto_id).single();
         if (prodData) {
             const novoEstoque = Math.max(0, prodData.estoque_atual - item.quantidade);
@@ -256,7 +268,8 @@ export default function Comercial() {
 
   const pedidosFiltrados = pedidos.filter(p => 
     (p.cliente_nome?.toLowerCase() || "").includes(buscaHistorico.toLowerCase()) || 
-    (p.numero_pedido?.toString() || "").includes(buscaHistorico)
+    (p.numero_pedido?.toString() || "").includes(buscaHistorico) ||
+    (p.documento_ref?.toLowerCase() || "").includes(buscaHistorico.toLowerCase())
   );
 
   return (
@@ -426,7 +439,7 @@ export default function Comercial() {
                     <div className="p-4 border-b flex justify-between items-center bg-slate-50">
                         <div className="relative w-72">
                             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                            <Input value={buscaHistorico} onChange={e => setBuscaHistorico(e.target.value)} placeholder="Buscar cliente ou nº..." className="pl-9 bg-white" />
+                            <Input value={buscaHistorico} onChange={e => setBuscaHistorico(e.target.value)} placeholder="Buscar cliente, nº ou OSR..." className="pl-9 bg-white" />
                         </div>
                     </div>
                     <div className="overflow-x-auto">
@@ -447,7 +460,10 @@ export default function Comercial() {
                                 ) : (
                                     pedidosFiltrados.map(ped => (
                                         <tr key={ped.id} className="hover:bg-slate-50 transition-colors">
-                                            <td className="p-4 text-center font-bold text-indigo-700 font-mono text-sm">PED-{String(ped.numero_pedido).padStart(4,'0')}</td>
+                                            <td className="p-4 text-center font-bold text-indigo-700 font-mono text-sm">
+                                                PED-{String(ped.numero_pedido).padStart(4,'0')}
+                                                <div><OrigemBadge documentoRef={ped.documento_ref} /></div>
+                                            </td>
                                             <td className="p-4 font-semibold text-slate-800 text-sm">{ped.cliente_nome}</td>
                                             <td className="p-4 text-center text-sm text-slate-600">{new Date(ped.data_emissao).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</td>
                                             <td className="p-4 text-center">
@@ -508,6 +524,7 @@ export default function Comercial() {
                             <div className="text-right">
                                 <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Documento Nº</p>
                                 <p className="text-3xl font-mono font-bold text-indigo-600">PED-{String(pedidoSelecionado.numero_pedido).padStart(4,'0')}</p>
+                                <OrigemBadge documentoRef={pedidoSelecionado.documento_ref} />
                             </div>
                         </div>
 

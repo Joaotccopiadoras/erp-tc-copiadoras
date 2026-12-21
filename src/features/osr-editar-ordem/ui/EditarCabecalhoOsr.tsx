@@ -2,11 +2,10 @@ import { useState } from "react";
 import { Building2, HardHat, Loader2, Save, X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { toast } from "@/shared/hooks/use-toast";
 import { ClienteSearchModal, formatarCodigoCliente, nomeCliente } from "@/entities/cliente";
 import { TecnicoSearchModal } from "@/entities/tecnico";
-import { OSR_PRIORIDADES, type OsrClienteRef, type OsrOrdemDetalhe, type OsrPrioridade, type OsrTecnicoRef } from "@/entities/osr";
+import type { OsrClienteRef, OsrOrdemDetalhe, OsrTecnicoRef } from "@/entities/osr";
 import { useEditarOsr } from "../model/useEditarOsr";
 
 interface Props {
@@ -16,11 +15,10 @@ interface Props {
 
 const LABEL = "text-xs font-bold text-slate-500 uppercase";
 
-/** Edição do cabeçalho (cliente, técnico, prioridade, observações) de OSR Pendente / Em Andamento. */
+/** Edição do cabeçalho (cliente, técnico, observações) de OSR Pendente / Em Andamento. */
 export function EditarCabecalhoOsr({ ordem, onFechar }: Props) {
   const [cliente, setCliente] = useState<OsrClienteRef | null>(ordem.cliente);
   const [tecnico, setTecnico] = useState<OsrTecnicoRef | null>(ordem.tecnico);
-  const [prioridade, setPrioridade] = useState<OsrPrioridade>(ordem.prioridade);
   const [observacoes, setObservacoes] = useState(ordem.observacoes ?? "");
   const [modal, setModal] = useState<"cliente" | "tecnico" | null>(null);
   const { salvarCabecalho } = useEditarOsr();
@@ -32,7 +30,6 @@ export function EditarCabecalhoOsr({ ordem, onFechar }: Props) {
         patch: {
           cliente_id: cliente?.id ?? null,
           tecnico_id: tecnico?.id ?? null,
-          prioridade,
           observacoes,
         },
       },
@@ -71,7 +68,7 @@ export function EditarCabecalhoOsr({ ordem, onFechar }: Props) {
           </p>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1 md:col-span-2">
           <label className={LABEL}>Técnico responsável</label>
           <Button
             variant="outline"
@@ -88,22 +85,6 @@ export function EditarCabecalhoOsr({ ordem, onFechar }: Props) {
               <span className="text-slate-400">Selecionar técnico</span>
             )}
           </Button>
-        </div>
-
-        <div className="space-y-1">
-          <label className={LABEL}>Prioridade</label>
-          <Select value={prioridade} onValueChange={(v) => setPrioridade(v as OsrPrioridade)}>
-            <SelectTrigger className="bg-white">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {OSR_PRIORIDADES.map((p) => (
-                <SelectItem key={p} value={p}>
-                  {p}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
 
         <div className="space-y-1 md:col-span-2">

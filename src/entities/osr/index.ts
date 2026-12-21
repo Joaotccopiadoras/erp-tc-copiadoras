@@ -36,6 +36,19 @@ export type {
   OsrResultadoFinalizacao,
   OsrPayloadPdf,
   OsrAnexo,
+  OsrPdfVersao,
+  OrigemOsr,
+  DestinoProdutoFinal,
+  CategoriaAnexo,
+  ClassificacaoPassagem,
+  OsrOstRef,
+  OsrOrcamentoRef,
+  OsrEquipamentoRef,
+  OsrPassagemAtivo,
+  OsrVinculoOst,
+  StatusEnvioNotificacao,
+  OsrNotificacao,
+  OsrPreparoNotificacao,
 } from "./model/types";
 export {
   OSR_STATUS_PAINEL,
@@ -58,6 +71,13 @@ export {
   VIA_PDF_LABEL,
   PRIORIDADES_REQUISICAO,
   formatarQuantidade,
+  CATEGORIA_ANEXO_LABEL,
+  CATEGORIAS_ANEXO,
+  formatarNumeroPedido,
+  MIN_MOTIVO_CONDENACAO,
+  STATUS_ENVIO_LABEL,
+  STATUS_ENVIO_CLASSE,
+  MIN_MOTIVO_REENVIO,
 } from "./model/status";
 export type { PrioridadeRequisicao } from "./model/status";
 export {
@@ -85,15 +105,25 @@ export { listarInsumosDaOrdem } from "./api/insumosApi";
 export { listarCustosItens, buscarCustosOrdem } from "./api/custosApi";
 export { listarApontamentosDaOrdem, segundosApontados, formatarDuracao } from "./api/apontamentosApi";
 export { useSegundosApontados } from "./model/useSegundosApontados";
-export { BUCKET_OSR_ANEXOS, podeVerCustosOsr, linkArquivoOsr } from "./api/pdfApi";
+export { BUCKET_OSR_ANEXOS, podeVerCustosOsr, linkArquivoOsr, buscarVersoesPdf } from "./api/pdfApi";
 export { usePodeVerCustosOsr } from "./model/usePodeVerCustosOsr";
-export { buscarAnexosOrdem } from "./api/anexosApi";
+export {
+  buscarAnexosOrdem,
+  enviarAnexo,
+  excluirAnexo,
+  classificarAnexo,
+  limparArquivosOsr,
+  TAMANHO_MAXIMO_ANEXO,
+  TIPOS_ANEXO,
+} from "./api/anexosApi";
+export type { EnviarAnexoInput } from "./api/anexosApi";
+export { buscarOrdensDaOst } from "./api/passagensApi";
+export { prepararNotificacaoOsr, ultimaNotificacaoOsr, buscarNotificacoesOsr } from "./api/notificacoesApi";
 
 export {
   OsrStatusBadge,
   OsrItemStatusBadge,
   OsrAtivoStatusBadge,
-  OsrPrioridadeBadge,
   TipoItemBadge,
   SemCondicoesBadge,
   PropriedadeCarcacaBadge,
@@ -104,3 +134,18 @@ export { OsrCard } from "./ui/OsrCard";
 export { DefeitoSearchModal } from "./ui/DefeitoSearchModal";
 export { AtivoSearchModal } from "./ui/AtivoSearchModal";
 export { LoteSearchModal } from "./ui/LoteSearchModal";
+export {
+  buscarResumoIndicadores,
+  buscarMakeOrBuy,
+  buscarDefeitosIndicador,
+  buscarReincidenciasIndicador,
+  buscarTecnicosIndicador,
+} from "./api/indicadoresApi";
+export type {
+  PeriodoIndicadores,
+  OsrIndResumo,
+  OsrIndMakeOrBuy,
+  OsrIndDefeito,
+  OsrIndReincidencia,
+  OsrIndTecnico,
+} from "./api/indicadoresApi";

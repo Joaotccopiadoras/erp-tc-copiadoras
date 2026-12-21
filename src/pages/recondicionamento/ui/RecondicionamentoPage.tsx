@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { ClipboardList, FileCog, FlaskConical, History, LayoutDashboard, Plus, Recycle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { BarChart3, ClipboardList, FileCog, FlaskConical, History, LayoutDashboard, Plus, Recycle } from "lucide-react";
 import AppLayout from "@/shared/components/layout/AppLayout";
 import { Button } from "@/shared/components/ui/button";
 import type { RequisicaoDemanda } from "@/entities/requisicao";
+import { usePodeVerCustosOsr } from "@/entities/osr";
 import { AbrirOsrForm } from "@/features/osr-abrir-ordem";
 import { OsrPainel } from "@/widgets/osr-painel";
 import { OsrGradeFinalizadas } from "@/widgets/osr-grade-finalizadas";
@@ -11,21 +13,39 @@ import { OsrDetalhe } from "@/widgets/osr-detalhe-ordem";
 import { HistoricoAtivo } from "@/widgets/osr-historico-ativo";
 import { FichasTecnicasPainel } from "@/widgets/osr-fichas-tecnicas";
 import { BancadaPainel } from "@/widgets/osr-bancada";
+import { IndicadoresPainel } from "@/widgets/osr-indicadores";
 
-type Aba = "painel" | "demandas" | "ativos" | "bancada" | "fichas";
+type Aba = "painel" | "demandas" | "ativos" | "bancada" | "fichas" | "indicadores";
 
 const ABAS: { id: Aba; rotulo: string; icone: typeof LayoutDashboard; cor: string }[] = [
   { id: "painel", rotulo: "Painel de OSR", icone: LayoutDashboard, cor: "text-blue-700" },
-  { id: "demandas", rotulo: "Demandas (Requisições)", icone: ClipboardList, cor: "text-indigo-700" },
+  { id: "demandas", rotulo: "Demandas", icone: ClipboardList, cor: "text-indigo-700" },
   { id: "ativos", rotulo: "Ativos & Histórico", icone: History, cor: "text-emerald-700" },
   { id: "bancada", rotulo: "Bancada", icone: FlaskConical, cor: "text-emerald-700" },
   { id: "fichas", rotulo: "Fichas técnicas", icone: FileCog, cor: "text-violet-700" },
+  { id: "indicadores", rotulo: "Indicadores", icone: BarChart3, cor: "text-indigo-700" },
 ];
 
+/** Abas que exigem permissão de ver custos (administrador ou acesso financeiro). */
+const ABAS_CUSTOS: Aba[] = ["indicadores"];
+
 export default function RecondicionamentoPage() {
-  const [aba, setAba] = useState<Aba>("painel");
-  const [abrindo, setAbrindo] = useState<{ requisicao: RequisicaoDemanda | null } | null>(null);
-  const [ordemAbertaId, setOrdemAbertaId] = useState<string | null>(null);
+  // Atalhos vindos de outras telas: ?ost=<id> (abrir OSR da OST) e ?osr=<id> (ver uma OSR)
+  const [params, setParams] = useSearchParams();
+  const [abaEscolhida, setAba] = useState<Aba>("painel");
+  const podeVerCustos = usePodeVerCustosOsr();
+  const abasVisiveis = ABAS.filter((a) => podeVerCustos || !ABAS_CUSTOS.includes(a.id));
+  // Sem a permissão (ou enquanto carrega), uma aba restrita volta ao painel
+  const aba: Aba = podeVerCustos || !ABAS_CUSTOS.includes(abaEscolhida) ? abaEscolhida : "painel";
+  const [abrindo, setAbrindo] = useState<{ requisicao: RequisicaoDemanda | null; ostId?: string | null } | null>(() =>
+    params.get("ost") ? { requisicao: null, ostId: params.get("ost") } : null,
+  );
+  const [ordemAbertaId, setOrdemAbertaId] = useState<string | null>(() => params.get("osr"));
+
+  // Consome os atalhos (voltar/atualizar não reabre o formulário)
+  useEffect(() => {
+    if (params.has("ost") || params.has("osr")) setParams({}, { replace: true });
+  }, [params, setParams]);
   const [ativoSelecionadoId, setAtivoSelecionadoId] = useState<string | null>(null);
   /** Painel: grade paginada de concluídas/canceladas no lugar do Kanban. */
   const [verFinalizadas, setVerFinalizadas] = useState(false);
@@ -38,13 +58,10 @@ export default function RecondicionamentoPage() {
             <h1 className="text-2xl font-bold flex items-center gap-2 text-slate-800">
               <Recycle className="w-6 h-6 text-emerald-600" /> Recondicionamento (OSR)
             </h1>
-            <p className="text-slate-500">
-              Ordens de serviço de recondicionamento de suprimentos e peças, nº de série, reincidência e descarte.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap bg-slate-100 p-1 rounded-lg">
-              {ABAS.map((a) => (
+              {abasVisiveis.map((a) => (
                 <button
                   key={a.id}
                   onClick={() => {
@@ -72,8 +89,9 @@ export default function RecondicionamentoPage() {
         {abrindo ? (
           <AbrirOsrForm
             // remonta o formulário ao trocar a requisição de origem
-            key={abrindo.requisicao?.id ?? "manual"}
+            key={abrindo.requisicao?.id ?? abrindo.ostId ?? "manual"}
             requisicao={abrindo.requisicao}
+            ostId={abrindo.ostId}
             onCancelar={() => setAbrindo(null)}
             onCriada={(id) => {
               setAbrindo(null);
@@ -92,6 +110,8 @@ export default function RecondicionamentoPage() {
           <BancadaPainel />
         ) : aba === "fichas" ? (
           <FichasTecnicasPainel />
+        ) : aba === "indicadores" ? (
+          <IndicadoresPainel />
         ) : (
           <HistoricoAtivo
             ativoSelecionadoId={ativoSelecionadoId}

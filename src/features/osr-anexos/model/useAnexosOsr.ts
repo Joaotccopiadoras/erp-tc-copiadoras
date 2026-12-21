@@ -1,8 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/shared/hooks/use-toast";
 import { mensagemErro } from "@/shared/lib/supabase/db";
-import { enviarAnexo, excluirAnexo, type EnviarAnexoInput } from "../api/anexos";
-import type { OsrAnexo } from "@/entities/osr";
+import {
+  classificarAnexo,
+  enviarAnexo,
+  excluirAnexo,
+  type CategoriaAnexo,
+  type EnviarAnexoInput,
+  type OsrAnexo,
+} from "@/entities/osr";
 
 export function useAnexosOsr() {
   const qc = useQueryClient();
@@ -41,5 +47,16 @@ export function useAnexosOsr() {
     onError: (e) => toast({ title: "Não foi possível excluir", description: mensagemErro(e), variant: "destructive" }),
   });
 
-  return { enviar, excluir };
+  /** Categoria e "Mostrar ao cliente" (vale também com a OSR concluída: o comprovante vem depois). */
+  const classificar = useMutation({
+    mutationFn: ({ id, categoria, exibirParaCliente }: { id: string; categoria: CategoriaAnexo; exibirParaCliente: boolean }) =>
+      classificarAnexo(id, categoria, exibirParaCliente),
+    onSuccess: () => {
+      toast({ title: "Classificação do anexo salva" });
+      invalidar();
+    },
+    onError: (e) => toast({ title: "Não foi possível salvar", description: mensagemErro(e), variant: "destructive" }),
+  });
+
+  return { enviar, excluir, classificar };
 }

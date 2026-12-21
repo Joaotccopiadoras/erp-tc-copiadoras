@@ -37,3 +37,32 @@ export interface RequisicaoInsumoOsr {
 export function dataRequisicao(r: Pick<RequisicaoDemanda, "criado_em" | "data_solicitacao">): string | null {
   return r.data_solicitacao ?? r.criado_em ?? null;
 }
+
+/** Linha de log_requisicoes na tela de Requisições Internas (com o saldo do produto). */
+export interface Requisicao {
+  id: string;
+  setor_solicitante: string;
+  colaborador_nome: string | null;
+  produto_id: string | null;
+  produto_texto: string | null;
+  quantidade: number;
+  prioridade: string | null;
+  motivo_aplicacao: string | null;
+  status: string | null;
+  criado_em?: string | null;
+  data_solicitacao?: string | null;
+  data_atendimento: string | null;
+  observacoes_atendimento: string | null;
+  documento_ref: string | null;
+  osr_ordem_id: string | null;
+  produto: { id: string; nome: string; sku: string | null; estoque_atual: number | null } | null;
+}
+
+/**
+ * data_atendimento é "timestamp" sem fuso (gravado em UTC pelo servidor):
+ * acrescenta o "Z" para o navegador não ler como horário local.
+ */
+export function instanteUtc(valor: string | null | undefined): string | null {
+  if (!valor) return null;
+  return /[zZ]|[+-]\d{2}:?\d{2}$/.test(valor) ? valor : `${valor}Z`;
+}

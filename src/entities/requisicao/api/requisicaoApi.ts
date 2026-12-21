@@ -1,7 +1,7 @@
 import { db, sanitizarTermoBusca } from "@/shared/lib/supabase/db";
 import type { BuscaPaginada } from "@/shared/hooks/usePaginatedSearch";
 import { MOTIVO_RECOND_SUPRIMENTO, STATUS_REQ_ATENDIDO, STATUS_REQ_PENDENTE } from "../model/constants";
-import type { RequisicaoDemanda, RequisicaoInsumoOsr } from "../model/types";
+import type { Requisicao, RequisicaoDemanda, RequisicaoInsumoOsr } from "../model/types";
 
 /** Requisições pendentes com motivo de recondicionamento (somente leitura). */
 export const buscarDemandasRecondPaginado: BuscaPaginada<RequisicaoDemanda> = async ({ termo, from, to }) => {
@@ -56,3 +56,40 @@ export const buscarRequisicoesInsumoAReceber: BuscaPaginada<RequisicaoInsumoOsr>
   if (error) throw error;
   return { rows: (data ?? []) as RequisicaoInsumoOsr[], total: count ?? 0 };
 };
+
+const COLUNAS_REQUISICAO =
+  "id, setor_solicitante, colaborador_nome, produto_id, produto_texto, quantidade, prioridade, motivo_aplicacao, status, criado_em, data_atendimento, observacoes_atendimento, documento_ref, osr_ordem_id, produto:log_produtos(id, nome, sku, estoque_atual)";
+
+/**
+ * Requisições internas, 15 por página, mais recentes primeiro.
+ * status null = todas. Busca no servidor: material, solicitante, setor e referência (OSR-xxxxxx).
+ */
+export function buscarRequisicoesPaginado(status: string | null): BuscaPaginada<Requisicao> {
+  return async ({ termo, from, to }) => {
+    let q = db
+      .from("log_requisicoes")
+      .select(COLUNAS_REQUISICAO, { count: "exact" })
+      .order("criado_em", { ascending: false, nullsFirst: false })
+      .order("id")
+      .range(from, to);
+    if (status) q = q.eq("status", status);
+
+    const t = sanitizarTermoBusca(termo);
+    if (t) {
+      q = q.or(
+        `produto_texto.ilike.%${t}%,colaborador_nome.ilike.%${t}%,setor_solicitante.ilike.%${t}%,documento_ref.ilike.%${t}%,motivo_aplicacao.ilike.%${t}%`,
+      );
+    }
+
+    const { data, count, error } = await q;
+    if (error) throw error;
+    return { rows: (data ?? []) as unknown as Requisicao[], total: count ?? 0 };
+  };
+}
+
+/** Quantidade de requisições em um status (só a contagem, sem carregar linhas). */
+export async function contarRequisicoes(status: string): Promise<number> {
+  const { count, error } = await db.from("log_requisicoes").select("id", { count: "exact", head: true }).eq("status", status);
+  if (error) throw error;
+  return count ?? 0;
+}

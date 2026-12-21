@@ -11,8 +11,33 @@ export type PropriedadeCarcaca = "EMPRESA" | "CLIENTE";
 export type UnidadeMedida = "un" | "g" | "kg" | "ml" | "l";
 export type StatusLote = "Aberto" | "Esgotado";
 export type ModoLancamentoInsumo = "QUANTIDADE" | "SALDO_RESTANTE";
-/** Vias do PDF: Operacional (sem custos) e Gerencial (com custos). */
-export type ViaPdfOsr = "OPERACIONAL" | "GERENCIAL";
+/** Vias do PDF: Operacional (sem custos), Gerencial (com custos) e Comprovante de Entrega (cliente). */
+export type ViaPdfOsr = "OPERACIONAL" | "GERENCIAL" | "COMPROVANTE_ENTREGA";
+/** Origem da OSR: manual, demanda de requisição ou aberta a partir de uma OST. */
+export type OrigemOsr = "Manual" | "Requisição" | "OST";
+/** Destino do produto final recondicionado (só carcaça da empresa). */
+export type DestinoProdutoFinal = "LOCACAO_CAMPO" | "REVENDA_COMERCIAL";
+/** Categoria do anexo: laudo de descarte, antes/depois do serviço ou uso interno. */
+export type CategoriaAnexo = "LAUDO_DESCARTE" | "ANTES_DEPOIS" | "INTERNO";
+/** Classificação da passagem do ativo em relação à anterior (vw_osr_passagens_ativo). */
+export type ClassificacaoPassagem = "RETRABALHO_GARANTIA" | "PREMATURA_PAGINAS" | "DESGASTE_NORMAL";
+
+/** OST (srv_ordens_servico) resumida, como aparece na OSR. */
+export interface OsrOstRef {
+  id: string;
+  numero_os: number;
+  cliente_nome?: string | null;
+  equipamento?: string | null;
+  numero_serie?: string | null;
+  status?: string | null;
+}
+
+/** Equipamento do parque (srv_equipamentos) resumido. */
+export interface OsrEquipamentoRef {
+  id: string;
+  numero_serie: string;
+  patrimonio: string | null;
+}
 
 export interface OsrProdutoRef {
   id: string;
@@ -98,8 +123,25 @@ export interface OsrItem {
   mov_saida_carcaca_id: string | null;
   mov_entrada_final_id: string | null;
   estoque_movimentado_em: string | null;
+  /** Fase 4: onde o ativo foi recolhido (OST, equipamento e contador de páginas). */
+  ost_recolhimento_id: string | null;
+  equipamento_recolhimento_id: string | null;
+  contador_retorno: number | null;
+  /** Fase 4: onde foi reinstalado depois de concluído. */
+  ost_reinstalacao_id: string | null;
+  equipamento_reinstalacao_id: string | null;
+  contador_saida: number | null;
+  /** Garantia da passagem em dias (padrão de osr_parametros). */
+  prazo_garantia_dias: number | null;
+  destino_produto_final: DestinoProdutoFinal | null;
+  /** Descartado na triagem, sem cobrança de mão de obra. */
+  condenado_triagem: boolean;
   criado_em: string;
   ativo?: OsrAtivo | null;
+  ost_recolhimento?: OsrOstRef | null;
+  equipamento_recolhimento?: OsrEquipamentoRef | null;
+  ost_reinstalacao?: OsrOstRef | null;
+  equipamento_reinstalacao?: OsrEquipamentoRef | null;
   defeito?: Pick<OsrDefeito, "id" | "codigo" | "descricao"> | null;
 }
 
@@ -112,7 +154,7 @@ export interface OsrOrdem {
   tecnico_id: string | null;
   status: OsrStatus;
   prioridade: OsrPrioridade;
-  origem: "Manual" | "Requisição";
+  origem: OrigemOsr;
   data_abertura: string;
   data_inicio: string | null;
   data_conclusao: string | null;
@@ -133,6 +175,8 @@ export interface OsrOrdem {
   pdf_versao: number;
   pdf_gerencial_url: string | null;
   pdf_gerencial_gerado_em: string | null;
+  pdf_comprovante_url: string | null;
+  pdf_comprovante_gerado_em: string | null;
   criado_em: string;
   criado_por: string | null;
 }
@@ -155,7 +199,19 @@ export interface OsrOrdemDetalhe extends OsrOrdem {
     colaborador_nome: string | null;
     setor_solicitante: string;
   } | null;
+  ost: OsrOstRef | null;
+  /** Orçamento gerado no Comercial (com_pedidos_venda). */
+  orcamento: OsrOrcamentoRef | null;
   itens: OsrItem[];
+}
+
+/** Orçamento/pedido do Comercial ligado à OSR (sem nenhum custo interno). */
+export interface OsrOrcamentoRef {
+  id: string;
+  numero_pedido: number;
+  status: string | null;
+  valor_total: number | null;
+  documento_ref: string | null;
 }
 
 export interface OsrReincidencia {
@@ -193,7 +249,7 @@ export interface OsrOrdemBusca {
   numero_osr: number;
   status: OsrStatus;
   prioridade: OsrPrioridade;
-  origem: "Manual" | "Requisição";
+  origem: OrigemOsr;
   cliente_id: string | null;
   tecnico_id: string | null;
   data_abertura: string;
@@ -378,6 +434,126 @@ export interface OsrAnexo {
   legenda: string | null;
   criado_em: string;
   criado_por: string | null;
+  categoria: CategoriaAnexo;
+  /** Entra no comprovante de entrega (nunca para INTERNO). */
+  exibir_para_cliente: boolean;
   /** URL assinada temporária (preenchida na listagem). */
   url?: string | null;
+}
+
+/** Versão de PDF gerada (osr_pdf_versoes). removido_em: apagada do bucket pela retenção. */
+export interface OsrPdfVersao {
+  id: string;
+  ordem_id: string;
+  via: ViaPdfOsr;
+  versao: number;
+  storage_path: string;
+  gerado_em: string;
+  gerado_por: string | null;
+  removido_em: string | null;
+  removido_motivo: string | null;
+}
+
+/** Passagem do ativo pelo recondicionamento (view vw_osr_passagens_ativo). */
+export interface OsrPassagemAtivo {
+  item_id: string;
+  ativo_id: string;
+  ordem_id: string;
+  numero_osr: number;
+  status: OsrItemStatus;
+  passagem: number;
+  data_entrada: string;
+  data_saida: string | null;
+  ost_recolhimento_id: string | null;
+  ost_recolhimento_numero: number | null;
+  equipamento_recolhimento_id: string | null;
+  equipamento_recolhimento_serie: string | null;
+  contador_retorno: number | null;
+  ost_reinstalacao_id: string | null;
+  ost_reinstalacao_numero: number | null;
+  equipamento_reinstalacao_id: string | null;
+  equipamento_reinstalacao_serie: string | null;
+  contador_saida: number | null;
+  prazo_garantia_dias: number | null;
+  /** AAAA-MM-DD (fuso de Belém). */
+  garantia_ate: string | null;
+  destino_produto_final: DestinoProdutoFinal | null;
+  condenado_triagem: boolean;
+  anterior_item_id: string | null;
+  dias_desde_anterior: number | null;
+  paginas_rodadas: number | null;
+  rendimento_esperado: number | null;
+  pct_rendimento: number | null;
+  pct_rendimento_minimo: number;
+  /** null = primeira passagem (ou a anterior não foi concluída). */
+  classificacao: ClassificacaoPassagem | null;
+}
+
+/** OSR ligada a uma OST (view vw_osr_vinculos_ost). */
+export interface OsrVinculoOst {
+  ost_id: string;
+  ordem_id: string;
+  numero_osr: number;
+  status: OsrStatus;
+  data_abertura: string;
+  data_conclusao: string | null;
+  aberta_pela_ost: boolean;
+  itens_recolhidos: number;
+  itens_reinstalados: number;
+}
+
+/** Status de um envio de e-mail ao cliente (osr_notificacoes). */
+export type StatusEnvioNotificacao = "PENDENTE" | "ENVIADO" | "FALHA";
+
+/** Envio de e-mail ao cliente sobre a OSR (histórico permanente). */
+export interface OsrNotificacao {
+  id: string;
+  ordem_id: string;
+  tipo: string;
+  email_destinatario: string;
+  email_crm: string | null;
+  assunto: string;
+  texto: string;
+  /** Assunto ou corpo editados no modal antes do envio. */
+  texto_editado: boolean;
+  incluir_comprovante: boolean;
+  status_envio: StatusEnvioNotificacao;
+  reenvio_motivo: string | null;
+  criado_em: string;
+  enviado_por: string | null;
+  enviado_em: string | null;
+  finalizado_em: string | null;
+  mensagem_id: string | null;
+  erro: string | null;
+}
+
+/** Prévia da notificação (fn_osr_preparar_notificacao): sem nenhum custo. */
+export interface OsrPreparoNotificacao {
+  ordem: { id: string; numero: string; status: OsrStatus; data_conclusao: string | null };
+  cliente: { id: string; codigo: string; nome: string | null; email_crm: string | null } | null;
+  email_sugerido: string | null;
+  empresa: string;
+  assunto: string;
+  texto: string;
+  texto_com_comprovante: string;
+  /** Texto vindo do modelo da empresa (Configurações > Gatilhos e Webhooks); false = texto padrão. */
+  template_personalizado: boolean;
+  resumo: {
+    entregues: { seq: string; descricao: string; numero_serie: string | null }[];
+    descartados: { seq: string; descricao: string; numero_serie: string | null; motivo: string }[];
+  };
+  comprovante: { disponivel: boolean; storage_path: string | null; gerado_em: string | null };
+  pode_enviar: boolean;
+  bloqueio: string | null;
+  pendente: boolean;
+  exige_motivo: boolean;
+  ultimo_enviado_em: string | null;
+  ultimo: {
+    status_envio: StatusEnvioNotificacao;
+    email_destinatario: string;
+    criado_em: string;
+    enviado_em: string | null;
+    erro: string | null;
+  } | null;
+  total_envios: number;
 }
