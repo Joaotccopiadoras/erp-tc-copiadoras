@@ -1,0 +1,12 @@
+# Configuração mínima para a Supabase CLI (npx supabase).
+# project_id é só o nome local; o deploy usa --project-ref.
+project_id = "erp-tc-copiadoras"
+
+[functions.osr-n8n]
+# Exige o JWT do usuário logado (o ERP chama via supabase.functions.invoke)
+verify_jwt = true
+
+[functions.osr-eventos-dispatch]
+# Chamada pelo Database Webhook de osr_eventos (e opcionalmente pg_cron), sem
+# usuário: a proteção é o cabeçalho x-tc-dispatch-secret (secret OSR_EVENTOS_SECRET)
+verify_jwt = false

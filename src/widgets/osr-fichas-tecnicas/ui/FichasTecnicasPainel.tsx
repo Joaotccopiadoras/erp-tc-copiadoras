@@ -7,11 +7,21 @@ import { usePaginatedSearch } from "@/shared/hooks/usePaginatedSearch";
 import { formatarQuantidade, buscarFichas, type OsrFichaBusca } from "@/entities/osr";
 import { FichaTecnicaForm, useFichasTecnicas } from "@/features/osr-fichas-tecnicas";
 
+/** SKU em linha compacta e nome logo abaixo (até 2 linhas, nome completo no title). */
 function Produto({ nome, sku }: { nome: string; sku: string | null }) {
   return (
-    <span className="truncate" title={nome}>
-      {sku && <span className="font-mono font-bold mr-1">{sku}</span>}
-      {nome}
+    <div className="min-w-0" title={sku ? `${sku} · ${nome}` : nome}>
+      {sku && <p className="text-xs font-mono font-semibold text-slate-600 truncate">{sku}</p>}
+      <p className="text-sm text-slate-900 line-clamp-2 break-words">{nome}</p>
+    </div>
+  );
+}
+
+function ContagemInsumos({ total }: { total: number }) {
+  if (total === 0) return <span className="text-xs text-slate-400">Nenhum</span>;
+  return (
+    <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200 whitespace-nowrap">
+      {total} {total === 1 ? "insumo" : "insumos"}
     </span>
   );
 }
@@ -48,7 +58,7 @@ export function FichasTecnicasPainel() {
   }
 
   const acoes = (f: OsrFichaBusca) => (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center justify-end gap-1">
       <Button
         size="sm"
         variant="ghost"
@@ -110,38 +120,51 @@ export function FichasTecnicasPainel() {
         <>
           {/* Desktop: tabela */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm table-fixed">
+            <table className="w-full min-w-[960px] text-sm table-fixed">
+              <colgroup>
+                <col />
+                <col className="w-10" />
+                <col />
+                <col className="w-32" />
+                <col className="w-32" />
+                <col className="w-28" />
+                <col className="w-52" />
+              </colgroup>
               <thead className="bg-slate-50 text-[11px] uppercase text-slate-500">
                 <tr>
-                  <th className="text-left font-bold px-4 py-2 w-[32%]">Carcaça (origem)</th>
-                  <th className="w-6" />
-                  <th className="text-left font-bold px-4 py-2 w-[32%]">Produto final</th>
-                  <th className="text-center font-bold px-2 py-2">Insumos</th>
-                  <th className="text-center font-bold px-2 py-2">Saldo carcaça</th>
-                  <th className="text-center font-bold px-2 py-2">Status</th>
-                  <th className="px-2 py-2 w-48" />
+                  <th className="text-left font-bold px-4 py-3">Carcaça (origem)</th>
+                  <th className="py-3" aria-hidden />
+                  <th className="text-left font-bold px-4 py-3">Produto final</th>
+                  <th className="text-center font-bold px-4 py-3">Insumos</th>
+                  <th className="text-center font-bold px-4 py-3">Saldo carcaça</th>
+                  <th className="text-center font-bold px-4 py-3">Status</th>
+                  <th className="px-4 py-3">
+                    <span className="sr-only">Ações</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {busca.rows.map((f) => (
-                  <tr key={f.id} className={f.ativo ? "" : "bg-slate-50/70 text-slate-500"}>
-                    <td className="px-4 py-2">
+                  <tr key={f.id} className={`align-middle ${f.ativo ? "" : "bg-slate-50/70 opacity-75"}`}>
+                    <td className="px-4 py-3 min-w-0 overflow-hidden">
                       <Produto nome={f.origem_nome} sku={f.origem_sku} />
                     </td>
-                    <td>
-                      <ArrowRight className="w-4 h-4 text-slate-400" />
+                    <td className="py-3 text-center">
+                      <ArrowRight className="w-4 h-4 text-slate-400 inline-block" />
                     </td>
-                    <td className="px-4 py-2">
+                    <td className="px-4 py-3 min-w-0 overflow-hidden">
                       <Produto nome={f.final_nome} sku={f.final_sku} />
                     </td>
-                    <td className="px-2 py-2 text-center">{f.total_insumos}</td>
-                    <td className={`px-2 py-2 text-center font-mono ${f.origem_estoque < 1 ? "text-red-600 font-bold" : ""}`}>
+                    <td className="px-4 py-3 text-center">
+                      <ContagemInsumos total={f.total_insumos} />
+                    </td>
+                    <td className={`px-4 py-3 text-center font-mono ${f.origem_estoque < 1 ? "text-red-600 font-bold" : ""}`}>
                       {formatarQuantidade(f.origem_estoque)}
                     </td>
-                    <td className="px-2 py-2 text-center">
+                    <td className="px-4 py-3 text-center">
                       <StatusFicha ativo={f.ativo} />
                     </td>
-                    <td className="px-2 py-2">{acoes(f)}</td>
+                    <td className="px-4 py-3">{acoes(f)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -154,18 +177,19 @@ export function FichasTecnicasPainel() {
               <div key={f.id} className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <StatusFicha ativo={f.ativo} />
-                  <span className="text-[11px] text-slate-500">
-                    {f.total_insumos} insumo(s) · saldo carcaça{" "}
+                  <span className="text-[11px] text-slate-500 flex items-center gap-2">
+                    <ContagemInsumos total={f.total_insumos} />
+                    saldo carcaça{" "}
                     <strong className={f.origem_estoque < 1 ? "text-red-600" : ""}>{formatarQuantidade(f.origem_estoque)}</strong>
                   </span>
                 </div>
-                <p className="text-sm flex flex-col gap-0.5">
+                <div className="flex flex-col gap-1.5">
                   <Produto nome={f.origem_nome} sku={f.origem_sku} />
-                  <span className="flex items-center gap-1 text-emerald-700">
-                    <ArrowRight className="w-3 h-3 shrink-0" />
+                  <div className="flex items-start gap-1.5">
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0 mt-1 text-emerald-600" />
                     <Produto nome={f.final_nome} sku={f.final_sku} />
-                  </span>
-                </p>
+                  </div>
+                </div>
                 {acoes(f)}
               </div>
             ))}

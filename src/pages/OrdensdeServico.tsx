@@ -5,6 +5,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Wrench, Barcode, Loader2, Plus, Search, Trash2, Printer, CheckCircle2, Clock, PlayCircle, FileText, ArrowLeft, Package, User, Toolbox, Landmark, AlertCircle, Eraser } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
+import { OsrVinculosOstCard } from "@/widgets/osr-vinculos-ost";
 
 type PecaOS = { id: string; produtoId: string; nome: string; quantidade: number; preco: number; estoqueAtual: number };
 type ServicoOS = { id: string; descricao: string; quantidade: number; preco: number };
@@ -372,6 +373,9 @@ export default function OrdensServico() {
                     </div>
                 )}
             </div>
+
+            {/* RECONDICIONAMENTO: OSRs ligadas a esta OST */}
+            <OsrVinculosOstCard ostId={osSelecionada.id} />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* COLUNA ESQUERDA: RELATOS E LAUDO */}

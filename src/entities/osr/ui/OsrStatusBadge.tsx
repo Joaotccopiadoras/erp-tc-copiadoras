@@ -4,7 +4,6 @@ import {
   OSR_ATIVO_STATUS_LABEL,
   OSR_ITEM_STATUS_LABEL,
   OSR_ITEM_STATUS_CLASSES,
-  OSR_PRIORIDADE_CLASSES,
   OSR_STATUS_CLASSES,
   PROPRIEDADE_CARCACA_LABEL,
 } from "../model/status";
@@ -12,7 +11,6 @@ import type {
   OsrAtivo,
   OsrAtivoStatus,
   OsrItemStatus,
-  OsrPrioridade,
   OsrStatus,
   PropriedadeCarcaca,
   TipoItem,
@@ -30,12 +28,6 @@ export function OsrItemStatusBadge({ status }: { status: OsrItemStatus }) {
 
 export function OsrAtivoStatusBadge({ status }: { status: OsrAtivoStatus }) {
   return <span className={`${base} ${OSR_ATIVO_STATUS_CLASSES[status]}`}>{OSR_ATIVO_STATUS_LABEL[status]}</span>;
-}
-
-export function OsrPrioridadeBadge({ prioridade }: { prioridade: OsrPrioridade }) {
-  return (
-    <span className={`${base} border-transparent ${OSR_PRIORIDADE_CLASSES[prioridade]}`}>{prioridade}</span>
-  );
 }
 
 export function TipoItemBadge({ tipo }: { tipo: TipoItem }) {

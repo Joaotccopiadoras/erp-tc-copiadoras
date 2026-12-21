@@ -2,7 +2,6 @@ import type {
   OrigemCarcaca,
   OsrAtivo,
   OsrDefeito,
-  OsrPrioridade,
   PrimeiroRecondicionamento,
   PropriedadeCarcaca,
   TipoItem,
@@ -41,9 +40,10 @@ export interface ItemRascunho {
 export interface AbrirOsrInput {
   clienteId: string | null;
   tecnicoId: string | null;
-  prioridade: OsrPrioridade;
   observacoes: string;
   requisicaoId: string | null;
+  /** OST de origem (origem 'OST'); exclusiva com requisicaoId. */
+  ostId: string | null;
   itens: ItemRascunho[];
 }
 
@@ -83,10 +83,3 @@ export function resolverClienteOrigem(item: ItemRascunho, clienteCabecalhoId: st
   }
 }
 
-/** Prévia do trecho variável do nº de série: sigla do técnico + código do cliente + MMAA (fuso de Belém). */
-export function prefixoSeriePrevia(siglaTecnico: string | null | undefined, codigoCliente: number | null | undefined): string {
-  const mmaa = new Intl.DateTimeFormat("pt-BR", { month: "2-digit", year: "2-digit", timeZone: "America/Belem" })
-    .format(new Date())
-    .replace("/", "");
-  return `${siglaTecnico ?? "??"}${String(codigoCliente ?? 0).padStart(4, "0")}${mmaa}`;
-}

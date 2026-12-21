@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { Camera, ExternalLink, FileText, ImageOff, Loader2, Paperclip, Search, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Camera, Eye, ExternalLink, FileText, ImageOff, Loader2, Paperclip, Save, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
+import { Switch } from "@/shared/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
 import {
   AlertDialog,
@@ -15,15 +16,29 @@ import {
 } from "@/shared/components/ui/alert-dialog";
 import { usePaginatedSearch } from "@/shared/hooks/usePaginatedSearch";
 import { formatarDataHora } from "@/shared/lib/format";
-import { buscarAnexosOrdem, descricaoAtivo, type OsrAnexo, type OsrOrdemDetalhe } from "@/entities/osr";
+import {
+  CATEGORIA_ANEXO_LABEL,
+  CATEGORIAS_ANEXO,
+  TIPOS_ANEXO,
+  buscarAnexosOrdem,
+  descricaoAtivo,
+  type CategoriaAnexo,
+  type OsrAnexo,
+  type OsrOrdemDetalhe,
+} from "@/entities/osr";
 import { useAnexosOsr } from "../model/useAnexosOsr";
-import { TIPOS_ANEXO } from "../api/anexos";
 
 interface Props {
   ordem: OsrOrdemDetalhe;
   /** OSR aberta: permite enviar e excluir. Ver é sempre permitido. */
   editavel: boolean;
 }
+
+const DICA_CATEGORIA: Record<CategoriaAnexo, string> = {
+  INTERNO: "Uso interno: nunca aparece para o cliente.",
+  ANTES_DEPOIS: "Registro do serviço (antes/depois).",
+  LAUDO_DESCARTE: "Prova do descarte de um item: precisa estar vinculado a um item.",
+};
 
 /** Valor do Select para "OSR inteira" (Radix não aceita valor vazio). */
 const DA_ORDEM = "__ordem";
@@ -40,6 +55,17 @@ export function AnexosOsrSecao({ ordem, editavel }: Props) {
   const [destino, setDestino] = useState<string>(DA_ORDEM);
   const [legenda, setLegenda] = useState("");
   const [filtro, setFiltro] = useState<string>(TODOS);
+  const [categoria, setCategoria] = useState<CategoriaAnexo>("INTERNO");
+  const [mostrarCliente, setMostrarCliente] = useState(false);
+  // Classificar/mostrar ao cliente continua permitido com a OSR concluída (o comprovante vem depois)
+  const podeClassificar = ordem.status !== "Cancelada";
+  const laudoSemItem = categoria === "LAUDO_DESCARTE" && destino === DA_ORDEM;
+
+  const escolherCategoria = (c: CategoriaAnexo) => {
+    setCategoria(c);
+    // Fora de INTERNO, o padrão é mostrar ao cliente; INTERNO nunca mostra
+    setMostrarCliente(c !== "INTERNO");
+  };
   const inputCamera = useRef<HTMLInputElement>(null);
   const inputArquivo = useRef<HTMLInputElement>(null);
 
@@ -52,7 +78,7 @@ export function AnexosOsrSecao({ ordem, editavel }: Props) {
   const aoEscolher = (e: React.ChangeEvent<HTMLInputElement>) => {
     const arquivos = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (arquivos.length === 0) return;
+    if (arquivos.length === 0 || laudoSemItem) return;
     enviar.mutate(
       {
         ordemId: ordem.id,
@@ -60,6 +86,8 @@ export function AnexosOsrSecao({ ordem, editavel }: Props) {
         itemId: destino === DA_ORDEM ? null : destino,
         arquivos,
         legenda,
+        categoria,
+        exibirParaCliente: mostrarCliente,
       },
       { onSuccess: ({ enviados }) => enviados > 0 && setLegenda("") },
     );
@@ -101,11 +129,47 @@ export function AnexosOsrSecao({ ordem, editavel }: Props) {
               />
             </div>
           </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="space-y-1 min-w-0">
+              <label className="text-[11px] font-bold text-slate-600">Categoria</label>
+              <Select value={categoria} onValueChange={(v) => escolherCategoria(v as CategoriaAnexo)}>
+                <SelectTrigger className="bg-white h-10 min-w-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIAS_ANEXO.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {CATEGORIA_ANEXO_LABEL[c]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-slate-500">{DICA_CATEGORIA[categoria]}</p>
+            </div>
+            <label className="flex items-center justify-between gap-3 rounded-lg border bg-white px-3 h-10 sm:mt-[18px] min-w-0">
+              <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 min-w-0">
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Mostrar ao cliente</span>
+              </span>
+              <Switch
+                checked={mostrarCliente}
+                onCheckedChange={setMostrarCliente}
+                disabled={categoria === "INTERNO"}
+                aria-label="Mostrar ao cliente no comprovante de entrega"
+              />
+            </label>
+          </div>
+          {laudoSemItem && (
+            <p role="alert" className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 flex gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> Escolha o item em "Vincular a": o laudo de descarte
+              precisa estar ligado a um item.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
               onClick={() => inputCamera.current?.click()}
-              disabled={enviar.isPending}
+              disabled={enviar.isPending || laudoSemItem}
               className="h-11 gap-2 bg-emerald-600 hover:bg-emerald-700"
             >
               {enviar.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
@@ -115,14 +179,15 @@ export function AnexosOsrSecao({ ordem, editavel }: Props) {
               type="button"
               variant="outline"
               onClick={() => inputArquivo.current?.click()}
-              disabled={enviar.isPending}
+              disabled={enviar.isPending || laudoSemItem}
               className="h-11 gap-2"
             >
               <Upload className="w-4 h-4" /> Enviar arquivo
             </Button>
           </div>
           <p className="text-[11px] text-slate-500">
-            Fotos são reduzidas antes do envio. Aceita JPEG, PNG, WebP e PDF até 10 MB.
+            Fotos são reduzidas antes do envio. Aceita JPEG, PNG, WebP e PDF até 10 MB. Só fotos marcadas "Mostrar ao
+            cliente" entram no comprovante de entrega.
           </p>
           {/* Celular: abre a câmera traseira direto */}
           <input ref={inputCamera} type="file" accept="image/*" capture="environment" className="hidden" onChange={aoEscolher} />
@@ -160,6 +225,7 @@ export function AnexosOsrSecao({ ordem, editavel }: Props) {
         ordemId={ordem.id}
         filtro={filtro === TODOS ? "todos" : filtro === DA_ORDEM ? null : filtro}
         editavel={editavel}
+        podeClassificar={podeClassificar}
         rotuloItem={rotuloItem}
       />
     </div>
@@ -170,11 +236,13 @@ function GradeAnexos({
   ordemId,
   filtro,
   editavel,
+  podeClassificar,
   rotuloItem,
 }: {
   ordemId: string;
   filtro: string | null | "todos";
   editavel: boolean;
+  podeClassificar: boolean;
   rotuloItem: (itemId: string | null) => string;
 }) {
   const { excluir } = useAnexosOsr();
@@ -230,6 +298,25 @@ function GradeAnexos({
                     {a.legenda || a.nome_arquivo}
                   </p>
                   <p className="text-[10px] text-slate-500 truncate">{rotuloItem(a.item_id)}</p>
+                  {a.exibir_para_cliente && (
+                    <span
+                      className="inline-flex items-center gap-0.5 mr-1 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border bg-emerald-50 text-emerald-700 border-emerald-200"
+                      title="Aparece no comprovante de entrega"
+                    >
+                      <Eye className="w-2.5 h-2.5" /> Cliente
+                    </span>
+                  )}
+                  {a.categoria !== "INTERNO" && (
+                    <span
+                      className={`inline-block text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                        a.categoria === "LAUDO_DESCARTE"
+                          ? "bg-red-50 text-red-700 border-red-200"
+                          : "bg-sky-50 text-sky-700 border-sky-200"
+                      }`}
+                    >
+                      {CATEGORIA_ANEXO_LABEL[a.categoria]}
+                    </span>
+                  )}
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[10px] text-slate-400 truncate">{formatarDataHora(a.criado_em)}</span>
                     {editavel && (
@@ -293,6 +380,13 @@ function GradeAnexos({
               </a>
             </div>
           )}
+          {vendo && podeClassificar && (
+            <ClassificarAnexo
+              key={vendo.id}
+              anexo={vendo}
+              onSalvo={(categoria, exibir) => setVendo({ ...vendo, categoria, exibir_para_cliente: exibir })}
+            />
+          )}
         </DialogContent>
       </Dialog>
 
@@ -317,6 +411,64 @@ function GradeAnexos({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+/** Categoria e "Mostrar ao cliente" de um anexo já enviado. */
+function ClassificarAnexo({
+  anexo,
+  onSalvo,
+}: {
+  anexo: OsrAnexo;
+  onSalvo: (categoria: CategoriaAnexo, exibir: boolean) => void;
+}) {
+  const { classificar } = useAnexosOsr();
+  const [categoria, setCategoria] = useState<CategoriaAnexo>(anexo.categoria);
+  const [exibir, setExibir] = useState(anexo.exibir_para_cliente);
+  const exibirFinal = categoria !== "INTERNO" && exibir;
+  const mudou = categoria !== anexo.categoria || exibirFinal !== anexo.exibir_para_cliente;
+
+  return (
+    <div className="rounded-lg border bg-slate-50 p-2 flex flex-wrap items-end gap-2">
+      <div className="space-y-1 min-w-0 flex-1 basis-40">
+        <label className="text-[11px] font-bold text-slate-600">Categoria</label>
+        <Select value={categoria} onValueChange={(v) => setCategoria(v as CategoriaAnexo)}>
+          <SelectTrigger className="bg-white h-9 text-xs min-w-0">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CATEGORIAS_ANEXO.map((c) => (
+              <SelectItem key={c} value={c} disabled={c === "LAUDO_DESCARTE" && !anexo.item_id}>
+                {CATEGORIA_ANEXO_LABEL[c]}
+                {c === "LAUDO_DESCARTE" && !anexo.item_id ? " (só para anexo de item)" : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <label className="flex items-center gap-2 h-9 px-2 rounded border bg-white text-xs font-semibold text-slate-700">
+        <Eye className="w-3.5 h-3.5" /> Mostrar ao cliente
+        <Switch
+          checked={exibirFinal}
+          onCheckedChange={setExibir}
+          disabled={categoria === "INTERNO"}
+          aria-label="Mostrar ao cliente no comprovante de entrega"
+        />
+      </label>
+      <Button
+        size="sm"
+        className="h-9 gap-1.5"
+        disabled={!mudou || classificar.isPending}
+        onClick={() =>
+          classificar.mutate(
+            { id: anexo.id, categoria, exibirParaCliente: exibirFinal },
+            { onSuccess: () => onSalvo(categoria, exibirFinal) },
+          )
+        }
+      >
+        {classificar.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Salvar
+      </Button>
     </div>
   );
 }

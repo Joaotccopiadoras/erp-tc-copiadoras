@@ -8,7 +8,6 @@ import {
   NumeroSerieTag,
   ORIGEM_CARCACA_LABEL,
   OsrItemStatusBadge,
-  OsrPrioridadeBadge,
   OsrStatusBadge,
   PropriedadeCarcacaBadge,
   ReincidenciaBadge,
@@ -35,6 +34,10 @@ import { CancelarOsrDialog } from "@/features/osr-cancelar-ordem";
 import { PdfOsrSecao } from "@/features/osr-gerar-pdf";
 import { AnexosOsrSecao } from "@/features/osr-anexos";
 import { ImprimirEtiquetaButton } from "@/features/osr-etiqueta";
+import { VincularOstOrdem } from "@/features/osr-vincular-ost";
+import { CondenarTriagemDialog } from "@/features/osr-condenar-triagem";
+import { EncaminharComercialOrdem } from "@/features/osr-encaminhar-comercial";
+import { NotificarClienteOrdem } from "@/features/osr-notificar-cliente";
 import { InsumosItem } from "./InsumosItem";
 import { CustosOrdemRodape } from "./CustosOrdemRodape";
 import { RequisicoesInsumoSecao } from "./RequisicoesInsumoSecao";
@@ -108,7 +111,6 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                 {ordem ? formatarNumeroOsr(ordem.numero_osr) : "OSR"}
               </h2>
               {ordem && <OsrStatusBadge status={ordem.status} />}
-              {ordem && <OsrPrioridadeBadge prioridade={ordem.prioridade} />}
             </div>
             <Button variant="ghost" size="icon" onClick={onFechar} className="shrink-0">
               <X className="w-5 h-5" />
@@ -170,7 +172,7 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                   {ordem.tecnico ? (
                     <span>
                       <span className="font-mono font-bold mr-1">{ordem.tecnico.sigla_tecnico ?? "??"}</span>
-                      {ordem.tecnico.nome} · {formatarMoeda(ordem.tecnico.valor_hora)}/h
+                      {ordem.tecnico.nome}
                     </span>
                   ) : (
                     <span className="text-amber-600">Sem técnico</span>
@@ -188,6 +190,15 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                     {ordem.requisicao.colaborador_nome}
                   </p>
                 )}
+                <div className="md:col-span-2">
+                  <VincularOstOrdem ordem={ordem} />
+                </div>
+                <div className="md:col-span-2 empty:hidden">
+                  <EncaminharComercialOrdem ordem={ordem} podeVerCustos={podeVerCustos} />
+                </div>
+                <div className="md:col-span-2 empty:hidden">
+                  <NotificarClienteOrdem ordem={ordem} />
+                </div>
                 {ordem.observacoes && (
                   <p className="md:col-span-2 text-slate-600 italic border-t pt-2">{ordem.observacoes}</p>
                 )}
@@ -277,8 +288,12 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                     {item.status === "Descartado" && (
                       <div className="text-xs bg-red-50 border border-red-100 rounded-lg p-2 text-red-700 space-y-1">
                         <p>
-                          <strong>Descartado para reciclagem:</strong> {item.ativo?.motivo_descarte || "—"}
+                          <strong>{item.condenado_triagem ? "Condenado na triagem:" : "Descartado para reciclagem:"}</strong>{" "}
+                          {item.ativo?.motivo_descarte || "—"}
                         </p>
+                        {item.condenado_triagem && (
+                          <p className="text-red-600">Sem cobrança de mão de obra · laudo fotográfico nos anexos do item.</p>
+                        )}
                         {item.tempo_gasto_min != null && (
                           <p>
                             {item.tempo_gasto_min} min
@@ -327,6 +342,7 @@ export function OsrDetalhe({ ordemId, onFechar, onVerHistoricoAtivo }: Props) {
                           custoInsumos={custosItens?.[item.id]?.custo_insumos ?? 0}
                         />
                       )}
+                      {editavel && <CondenarTriagemDialog ordem={ordem} item={item} />}
                       {editavel && item.status === "Pendente" && itemEditandoId !== item.id && (
                         <Button
                           size="sm"

@@ -8,7 +8,6 @@ import {
   ordemAberta,
   type OsrItem,
   type OsrOrdem,
-  type OsrPrioridade,
   type PrimeiroRecondicionamento,
   type PropriedadeCarcaca,
 } from "@/entities/osr";
@@ -17,7 +16,6 @@ import { removerItemOsr } from "../api/editarOrdem";
 export interface CabecalhoOsrPatch {
   cliente_id: string | null;
   tecnico_id: string | null;
-  prioridade: OsrPrioridade;
   observacoes: string | null;
 }
 

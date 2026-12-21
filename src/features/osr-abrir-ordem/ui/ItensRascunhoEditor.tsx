@@ -38,15 +38,13 @@ interface Props {
   setItens: Dispatch<SetStateAction<ItemRascunho[]>>;
   /** Cliente do cabeçalho (herança do cliente de origem por item). */
   clienteCabecalho: ClienteResumo | null;
-  /** Prévia do prefixo do nº de série (sigla + cliente + MMAA). */
-  prefixoPrevia: string;
   titulo?: string;
 }
 
 const LABEL = "text-[11px] font-bold text-slate-500 uppercase";
 
 /** Lista editável de itens (novos ou ativos já cadastrados) com seus modais pesquisáveis. */
-export function ItensRascunhoEditor({ itens, setItens, clienteCabecalho, prefixoPrevia, titulo = "Itens da OSR" }: Props) {
+export function ItensRascunhoEditor({ itens, setItens, clienteCabecalho, titulo = "Itens da OSR" }: Props) {
   const [modal, setModal] = useState<ModalItem>(null);
 
   const atualizarItem = (chave: string, patch: Partial<ItemRascunho>) =>
@@ -100,14 +98,6 @@ export function ItensRascunhoEditor({ itens, setItens, clienteCabecalho, prefixo
           </Button>
         </div>
       </div>
-
-      <p className="text-[11px] text-slate-500 break-words">
-        Nº de série gerado ao salvar: <span className="font-mono font-bold" title="Iniciais da empresa (padrão TC)">[EMPRESA]</span>
-        <span className="font-mono">[OR|CO]</span>
-        <span className="font-mono font-bold">{prefixoPrevia}</span>
-        <span className="font-mono">[seq]</span> — 16 caracteres; o código do cliente vem do cliente de origem de cada
-        item.
-      </p>
 
       {itens.length === 0 && (
         <p className="text-center text-sm text-slate-400 border border-dashed rounded-lg p-6">Adicione ao menos um item.</p>
