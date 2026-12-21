@@ -55,12 +55,12 @@ export interface Requisicao {
   observacoes_atendimento: string | null;
   documento_ref: string | null;
   osr_ordem_id: string | null;
-  produto: { id: string; nome: string; sku: string | null; estoque_atual: number | null } | null;
+  produto: { id: string; nome: string; sku: string | null; estoque_atual: number | null; unidade_medida: string | null } | null;
 }
 
 /**
- * data_atendimento é "timestamp" sem fuso (gravado em UTC pelo servidor):
- * acrescenta o "Z" para o navegador não ler como horário local.
+ * data_atendimento passou a timestamptz (Logística F1/E1) e já vem com fuso;
+ * valores sem fuso (cache antigo) são lidos como UTC.
  */
 export function instanteUtc(valor: string | null | undefined): string | null {
   if (!valor) return null;

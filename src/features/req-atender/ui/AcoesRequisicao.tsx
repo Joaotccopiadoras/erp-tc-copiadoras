@@ -36,11 +36,12 @@ export function AcoesRequisicao({ requisicao: r }: { requisicao: Requisicao }) {
   if (!podeAtender) return null;
 
   const saldo = r.produto?.estoque_atual ?? null;
-  const fracionada = !Number.isInteger(Number(r.quantidade));
+  // Fração só para insumos medidos em g, kg, ml, l...; "un" é inteiro (mesma regra de fn_req_atender)
+  const fracionada = (r.produto?.unidade_medida ?? "un") === "un" && !Number.isInteger(Number(r.quantidade));
   const bloqueioAtender = !r.produto_id
     ? "Item não cadastrado no catálogo: sem baixa automática. Cadastre o produto ou envie para compras."
     : fracionada
-      ? "Quantidade fracionada: o estoque é controlado em unidades inteiras."
+      ? "Quantidade fracionada: este produto é controlado em unidades inteiras."
       : saldo != null && saldo < Number(r.quantidade)
         ? `Estoque insuficiente: saldo ${qtd(saldo)}, pedido ${qtd(r.quantidade)}.`
         : null;

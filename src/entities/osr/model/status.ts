@@ -3,7 +3,6 @@ import type {
   OrigemCarcaca,
   OsrAtivoStatus,
   OsrItemStatus,
-  OsrPrioridade,
   OsrStatus,
   PrimeiroRecondicionamento,
   PropriedadeCarcaca,
@@ -75,8 +74,6 @@ export function formatarQuantidade(valor: number | string | null | undefined, un
 
 /** Mínimo de caracteres do motivo de cancelamento (igual ao CHECK do banco). */
 export const MIN_MOTIVO_CANCELAMENTO = 5;
-
-export const OSR_PRIORIDADES: OsrPrioridade[] = ["Baixa", "Normal", "Urgente", "Emergência"];
 
 export const TIPOS_ITEM: TipoItem[] = ["Suprimento", "Peça"];
 

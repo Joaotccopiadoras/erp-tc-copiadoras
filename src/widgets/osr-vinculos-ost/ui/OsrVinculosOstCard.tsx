@@ -11,8 +11,8 @@ interface Props {
 }
 
 /**
- * Cartão "Recondicionamento" no detalhe da OST: OSRs ligadas (aberta pela OST, itens
- * recolhidos ou reinstalados nela), 15 por página, e o atalho "Abrir OSR" já preenchido.
+ * Cartão "Recondicionamento" no detalhe da OST: OSRs abertas a partir dela,
+ * 15 por página, e o atalho "Abrir OSR" já preenchido.
  */
 export function OsrVinculosOstCard({ ostId }: Props) {
   const fetcher = useMemo(() => buscarOrdensDaOst(ostId), [ostId]);
@@ -49,19 +49,6 @@ export function OsrVinculosOstCard({ ostId }: Props) {
               <span className="text-xs text-slate-500">
                 {formatarData(v.data_abertura)}
                 {v.data_conclusao && ` → ${formatarData(v.data_conclusao)}`}
-              </span>
-              <span className="flex flex-wrap gap-1 text-[10px] font-bold uppercase">
-                {v.aberta_pela_ost && <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">Aberta pela OST</span>}
-                {v.itens_recolhidos > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                    {v.itens_recolhidos} recolhido(s)
-                  </span>
-                )}
-                {v.itens_reinstalados > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    {v.itens_reinstalados} reinstalado(s)
-                  </span>
-                )}
               </span>
             </li>
           ))}

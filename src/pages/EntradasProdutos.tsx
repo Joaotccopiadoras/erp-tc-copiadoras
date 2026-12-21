@@ -149,7 +149,7 @@ export default function Entradas() {
     const [prodRes, fornRes, locRes, catFinRes] = await Promise.all([
       supabase.from('log_produtos').select('id, sku, nome, rastreia_serie, custo_base, fator_conversao').order('nome'),
       supabase.from('log_fornecedores').select('id, razao_social, nome_fantasia, cnpj_cpf, codigo_sequencial, is_transportadora'), 
-      supabase.from('log_locais').select('id, nome').order('nome'),
+      supabase.from('log_locais_estoque').select('id, nome').filter('ativo', 'eq', true).order('ordem').order('nome'),
       supabase.from('fin_categorias').select('id, nome').eq('tipo', 'Despesa')
     ]);
     if (prodRes.data) setProdutosBD(prodRes.data);
@@ -192,7 +192,7 @@ export default function Entradas() {
 
   const abrirDetalhesDocumento = async (doc: any) => {
     setCarregandoDetalhes(true); setDocSelecionado(doc); setModo("detalhe_historico");
-    const { data, error } = await supabase.from('log_movimentacoes').select(`*, log_produtos(sku, nome), log_locais!local_id(nome)`).eq('documento_id', doc.id);
+    const { data, error } = await supabase.from('log_movimentacoes').select(`*, log_produtos(sku, nome), log_locais:log_locais_estoque!local_id(nome)`).eq('documento_id', doc.id);
     if (!error && data) setItensDocSelecionado(data);
     setCarregandoDetalhes(false);
   };

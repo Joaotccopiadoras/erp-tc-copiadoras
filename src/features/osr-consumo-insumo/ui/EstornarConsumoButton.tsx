@@ -34,7 +34,7 @@ export function EstornarConsumoButton({ consumo }: { consumo: OsrItemInsumo }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Estornar consumo?</AlertDialogTitle>
             <AlertDialogDescription>
-              {consumo.produto?.nome ?? "Insumo"} · {formatarQuantidade(consumo.quantidade, consumo.unidade_medida)}. O
+              {consumo.produto?.nome ?? consumo.produto_nome ?? "Insumo"} · {formatarQuantidade(consumo.quantidade, consumo.unidade_medida)}. O
               saldo volta ao lote da bancada e o custo sai do item.
             </AlertDialogDescription>
           </AlertDialogHeader>

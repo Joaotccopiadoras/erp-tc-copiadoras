@@ -218,14 +218,14 @@ export default function FormProduto({ produtoInicial, onVoltar }: FormProdutoPro
                 {categoria === "Suprimento" && (
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-emerald-700">Condição do Suprimento</label>
-                    <Select value={condicao || undefined} onValueChange={setCondicao}><SelectTrigger className="bg-white z-50"><SelectValue/></SelectTrigger><SelectContent className="bg-white z-50"><SelectItem value="Original Novo">Original Novo</SelectItem><SelectItem value="Original Recondicionado">Original Recondicionado</SelectItem><SelectItem value="Compatível Novo">Compatível Novo</SelectItem><SelectItem value="Compatível Recondicionado">Compatível Recondicionado</SelectItem></SelectContent></Select>
+                    <Select value={condicao || undefined} onValueChange={setCondicao}><SelectTrigger className="bg-white z-50"><SelectValue/></SelectTrigger><SelectContent className="bg-white z-50"><SelectItem value="ORIGINAL_NOVO">Original Novo</SelectItem><SelectItem value="ORIGINAL_RECONDICIONADO">Original Recondicionado</SelectItem><SelectItem value="COMPATIVEL_NOVO">Compatível Novo</SelectItem><SelectItem value="COMPATIVEL_RECONDICIONADO">Compatível Recondicionado</SelectItem></SelectContent></Select>
                   </div>
                 )}
                 
                 {categoria === "Peça" && (
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-orange-700">Condição da Peça</label>
-                    <Select value={condicao || undefined} onValueChange={setCondicao}><SelectTrigger className="bg-white z-50"><SelectValue/></SelectTrigger><SelectContent className="bg-white z-50"><SelectItem value="Nova">Nova</SelectItem><SelectItem value="Recondicionada">Recondicionada</SelectItem></SelectContent></Select>
+                    <Select value={condicao || undefined} onValueChange={setCondicao}><SelectTrigger className="bg-white z-50"><SelectValue/></SelectTrigger><SelectContent className="bg-white z-50"><SelectItem value="ORIGINAL_NOVO">Nova</SelectItem><SelectItem value="ORIGINAL_RECONDICIONADO">Recondicionada</SelectItem></SelectContent></Select>
                   </div>
                 )}
 

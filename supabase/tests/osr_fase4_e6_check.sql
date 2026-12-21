@@ -71,7 +71,8 @@ BEGIN;
     v_res := public.fn_req_atender(v_req);
     SELECT estoque_atual INTO v_saldo FROM public.log_produtos WHERE id = v_prod;
     SELECT count(*) INTO v_movs FROM public.log_movimentacoes
-    WHERE id = (v_res ->> 'movimentacao_id')::uuid AND tipo = 'Saída' AND quantidade = 3 AND documento_id = v_req;
+    WHERE id = (v_res ->> 'movimentacao_id')::uuid AND tipo = 'Saída' AND quantidade = 3
+      AND documento_id IS NULL AND documento_ref = 'REQ-' || upper(left(v_req::text, 8));
     IF v_saldo = 2 AND v_movs = 1 AND (v_res ->> 'saldo_atual')::integer = 2
        AND (SELECT status = 'Atendido' AND data_atendimento IS NOT NULL FROM public.log_requisicoes WHERE id = v_req) THEN
       RAISE NOTICE '2.1 ok: atendida (saldo 5 → 2, saída registrada em log_movimentacoes)';

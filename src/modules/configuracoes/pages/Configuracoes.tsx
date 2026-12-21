@@ -8,7 +8,7 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { 
   Lock, Settings, UserPlus, Users, Wrench, Printer, Database, 
   Activity, Webhook, Trash2, Edit2, Loader2, Eye, EyeOff, Save, Link,
-  Briefcase, Mail
+  Briefcase, Mail, Warehouse
 } from "lucide-react";
 import { 
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue 
@@ -17,6 +17,7 @@ import TabLogs from "../components/TabLogs";
 import { EVENTOS_WEBHOOK, eventoWebhook as definicaoEventoWebhook, rotuloEventoWebhook, urlWebhookValida } from "../model/eventosWebhook";
 import { ModeloEmailDialog } from "../components/ModeloEmailDialog";
 import QuadroColaboradores from "@/modules/rh/components/QuadroColaboradores";
+import { LocaisEstoquePainel } from "@/widgets/config-locais-estoque";
 
 export default function Configuracoes() {
   const [abaAtiva, setAbaAtiva] = useState("seguranca");
@@ -271,6 +272,9 @@ export default function Configuracoes() {
               <button onClick={() => setAbaAtiva("equipe")} className={`w-full flex items-center px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${abaAtiva === "equipe" ? "bg-sky-50 text-sky-700" : "text-slate-600 hover:bg-slate-50"}`}>
                 <Briefcase className="w-4 h-4 mr-3" /> Quadro Operacional (RH)
               </button>
+              <button onClick={() => setAbaAtiva("locais-estoque")} className={`w-full flex items-center px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${abaAtiva === "locais-estoque" ? "bg-emerald-50 text-emerald-700" : "text-slate-600 hover:bg-slate-50"}`}>
+                <Warehouse className="w-4 h-4 mr-3" /> Locais de Estoque
+              </button>
 
             <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mt-6 mb-2">Inteligência SaaS</div>
             <button onClick={() => setAbaAtiva("webhooks")} className={`w-full flex items-center px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${abaAtiva === "webhooks" ? "bg-orange-50 text-orange-700" : "text-slate-600 hover:bg-slate-50"}`}>
@@ -448,6 +452,9 @@ export default function Configuracoes() {
 
             {/* ABA: LOGS DE AUDITORIA */}
             {abaAtiva === "logs" && <TabLogs />}
+
+            {/* ABA: LOCAIS DE ESTOQUE (página inteira já é restrita a admin) */}
+            {abaAtiva === "locais-estoque" && <LocaisEstoquePainel />}
 
             {/* PLACEHOLDERS DE OUTRAS ABAS */}
             {abaAtiva === "equipe" && (
