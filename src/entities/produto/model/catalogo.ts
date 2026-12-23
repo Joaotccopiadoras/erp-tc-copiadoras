@@ -1,3 +1,4 @@
+import { formatarQuantidade } from "@/shared/lib/format";
 import type { CondicaoProduto } from "./condicao";
 
 /** Tipo do item (log_produtos.tipo_item, CHECK da Logística F1/E1). */
@@ -16,7 +17,8 @@ export function rotuloTipoItem(valor: string | null | undefined): string {
 }
 
 /** Quantidade em pt-BR (até 3 decimais). */
-export const formatarQtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+/** Mantido por compatibilidade: use formatarQuantidade de @/shared/lib/format. */
+export const formatarQtd = (v: number) => formatarQuantidade(v);
 
 /** Saldo de um local no jsonb saldos_por_local (só locais com saldo ≠ 0 ou reserva). */
 export interface SaldoLocalCatalogo {
