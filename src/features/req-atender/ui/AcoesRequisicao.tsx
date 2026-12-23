@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { CheckCircle2, Loader2, ShoppingCart, XCircle } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Loader2, MapPin, ShoppingCart, XCircle } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Textarea } from "@/shared/components/ui/textarea";
 import {
   AlertDialog,
@@ -20,20 +22,39 @@ import {
   STATUS_REQ_PENDENTE,
   type Requisicao,
 } from "@/entities/requisicao";
+import { listarSaldosProduto, type SaldoLocal } from "@/entities/estoque";
 import { useDecisaoRequisicao } from "../model/useDecisaoRequisicao";
 
 type Acao = "atender" | "compras" | "negar" | null;
 
 const qtd = (v: number | null | undefined) => Number(v ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
+/** Mesma escolha do servidor: padrão (OSR p/ requisição de OSR, entrada nas demais) com saldo; senão o 1º local com saldo. */
+function localSugerido(saldos: SaldoLocal[], quantidade: number, deOsr: boolean): SaldoLocal | undefined {
+  const comSaldo = saldos.filter((s) => s.ativo && s.quantidade_disponivel >= quantidade);
+  return comSaldo.find((s) => (deOsr ? s.padrao_osr : s.padrao_entrada)) ?? comSaldo[0];
+}
+
 /** Decisões do estoquista sobre uma requisição: entregar e baixar, enviar p/ compras ou negar. */
 export function AcoesRequisicao({ requisicao: r }: { requisicao: Requisicao }) {
   const [acao, setAcao] = useState<Acao>(null);
   const [texto, setTexto] = useState("");
+  const [localId, setLocalId] = useState<string | null>(null);
   const { atender, alterarStatus } = useDecisaoRequisicao();
   const pendente = r.status === STATUS_REQ_PENDENTE;
   const podeAtender = pendente || r.status === STATUS_REQ_COMPRAS;
+
+  const saldosQuery = useQuery({
+    queryKey: ["estoque", "saldos", r.produto_id],
+    queryFn: () => listarSaldosProduto(r.produto_id as string),
+    enabled: acao === "atender" && !!r.produto_id,
+  });
   if (!podeAtender) return null;
+
+  const quantidade = Number(r.quantidade);
+  const saldosAtivos = (saldosQuery.data ?? []).filter((s) => s.ativo && s.quantidade_disponivel > 0);
+  const sugerido = localSugerido(saldosQuery.data ?? [], quantidade, !!r.osr_ordem_id);
+  const localEscolhido = saldosAtivos.find((s) => s.local_id === localId) ?? sugerido;
 
   const saldo = r.produto?.estoque_atual ?? null;
   // Fração só para insumos medidos em g, kg, ml, l...; "un" é inteiro (mesma regra de fn_req_atender)
@@ -42,13 +63,18 @@ export function AcoesRequisicao({ requisicao: r }: { requisicao: Requisicao }) {
     ? "Item não cadastrado no catálogo: sem baixa automática. Cadastre o produto ou envie para compras."
     : fracionada
       ? "Quantidade fracionada: este produto é controlado em unidades inteiras."
-      : saldo != null && saldo < Number(r.quantidade)
+      : saldo != null && saldo < quantidade
         ? `Estoque insuficiente: saldo ${qtd(saldo)}, pedido ${qtd(r.quantidade)}.`
-        : null;
+        : saldosQuery.isSuccess && !localEscolhido
+          ? `Nenhum local tem ${qtd(r.quantidade)} disponível (saldo total ${qtd(saldo)}). Transfira entre locais ou envie para compras.`
+          : localEscolhido && localEscolhido.quantidade_disponivel < quantidade
+            ? `Saldo insuficiente em "${localEscolhido.local_nome}": ${qtd(localEscolhido.quantidade_disponivel)}. Escolha outro local.`
+            : null;
   const ocupado = atender.isPending || alterarStatus.isPending;
 
   const abrir = (a: Acao) => {
     setTexto("");
+    setLocalId(null);
     setAcao(a);
   };
   const fechar = () => {
@@ -57,11 +83,11 @@ export function AcoesRequisicao({ requisicao: r }: { requisicao: Requisicao }) {
 
   const confirmar = () => {
     if (acao === "atender") {
-      atender.mutate(r.id, {
+      atender.mutate({ reqId: r.id, localId: localEscolhido?.local_id ?? null }, {
         onSuccess: (res) => {
           toast({
             title: "Material entregue",
-            description: `${res.produto}: saldo ${qtd(res.saldo_anterior)} → ${qtd(res.saldo_atual)} (saída registrada).`,
+            description: `${res.produto}: baixa em ${res.local_nome} (${qtd(res.saldo_local_anterior)} → ${qtd(res.saldo_local_atual)}); estoque total ${qtd(res.saldo_anterior)} → ${qtd(res.saldo_atual)}.`,
           });
           setAcao(null);
         },
@@ -135,15 +161,48 @@ export function AcoesRequisicao({ requisicao: r }: { requisicao: Requisicao }) {
                     <p className="text-red-700 bg-red-50 border border-red-200 rounded-md p-2">{bloqueioAtender}</p>
                   ) : (
                     <p>
-                      O estoque será reduzido em {qtd(r.quantidade)}
-                      {saldo != null && ` (saldo atual ${qtd(saldo)} → ${qtd(saldo - Number(r.quantidade))})`} e a saída
-                      fica registrada nas movimentações.
+                      O estoque de <strong className="text-slate-800">{localEscolhido?.local_nome ?? "…"}</strong> será
+                      reduzido em {qtd(r.quantidade)}
+                      {localEscolhido &&
+                        ` (${qtd(localEscolhido.quantidade_disponivel)} → ${qtd(localEscolhido.quantidade_disponivel - quantidade)})`}{" "}
+                      e a saída fica registrada nas movimentações.
                     </p>
                   ))}
                 {acao === "compras" && <p>O item ficará pendente de compra para a equipe de suprimentos.</p>}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {acao === "atender" && !!r.produto_id && !fracionada && (
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-500 uppercase flex items-center gap-1">
+                <MapPin className="w-3 h-3" /> Local de saída
+              </label>
+              {saldosQuery.isLoading ? (
+                <p className="text-xs text-slate-500 flex items-center gap-1">
+                  <Loader2 className="w-3 h-3 animate-spin" /> Carregando saldos por local...
+                </p>
+              ) : saldosQuery.isError ? (
+                <p className="text-xs text-red-700">Não foi possível carregar os saldos: {mensagemErro(saldosQuery.error)}</p>
+              ) : saldosAtivos.length === 0 ? (
+                <p className="text-xs text-slate-500">Nenhum local com saldo deste produto.</p>
+              ) : (
+                <Select value={localEscolhido?.local_id ?? ""} onValueChange={setLocalId} disabled={ocupado}>
+                  <SelectTrigger className="bg-white">
+                    <SelectValue placeholder="Escolha o local" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {saldosAtivos.map((s) => (
+                      <SelectItem key={s.local_id} value={s.local_id}>
+                        {s.local_nome} · saldo {qtd(s.quantidade_disponivel)}
+                        {s.local_id === sugerido?.local_id ? " (padrão)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          )}
 
           {(acao === "compras" || acao === "negar") && (
             <div className="space-y-1">
@@ -165,7 +224,9 @@ export function AcoesRequisicao({ requisicao: r }: { requisicao: Requisicao }) {
             <AlertDialogCancel disabled={ocupado}>Voltar</AlertDialogCancel>
             <Button
               onClick={confirmar}
-              disabled={ocupado || motivoCurto || (acao === "atender" && !!bloqueioAtender)}
+              disabled={
+                ocupado || motivoCurto || (acao === "atender" && (!!bloqueioAtender || saldosQuery.isLoading))
+              }
               className={
                 acao === "negar"
                   ? "bg-red-600 hover:bg-red-700 text-white"
