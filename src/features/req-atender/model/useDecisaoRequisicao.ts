@@ -7,10 +7,11 @@ export function useDecisaoRequisicao() {
   const invalidar = () => {
     queryClient.invalidateQueries({ queryKey: ["requisicoes"] });
     queryClient.invalidateQueries({ queryKey: ["osr"] });
+    queryClient.invalidateQueries({ queryKey: ["estoque"] });
   };
 
   const atender = useMutation({
-    mutationFn: (reqId: string) => atenderRequisicao(reqId),
+    mutationFn: (p: { reqId: string; localId: string | null }) => atenderRequisicao(p.reqId, p.localId),
     onSuccess: invalidar,
   });
   const alterarStatus = useMutation({

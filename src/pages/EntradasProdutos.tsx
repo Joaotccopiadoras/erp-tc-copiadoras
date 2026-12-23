@@ -6,6 +6,22 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { PackageOpen, Plus, Save, Trash2, Barcode, CheckCircle2, ArrowLeft, FileCode2, AlertTriangle, FileText, Truck, MapPin, Calculator, History, Search, Eye, X, Loader2, Receipt, Pencil, Eraser, Landmark, Calendar, Bot } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
+import { mensagemErro } from "@/shared/lib/supabase/db";
+import { movimentarEstoqueLote } from "@/features/estoque-movimentar";
+
+const MSG_ENTRADA_LANCADA =
+  "Esta entrada já foi lançada no estoque e o extrato de movimentações não pode ser alterado nem excluído.\n" +
+  "Para corrigir quantidades, faça um ajuste de inventário no Catálogo de Produtos.";
+
+/** Entrada com itens já movimentados no estoque (ledger imutável). */
+async function entradaTemMovimentacao(docId: string): Promise<boolean> {
+  const { count, error } = await supabase
+    .from('log_movimentacoes')
+    .select('id', { count: 'exact', head: true })
+    .eq('documento_id', docId);
+  if (error) throw error;
+  return (count ?? 0) > 0;
+}
 
 type ItemEntrada = {
   produtoId: string;
@@ -198,20 +214,14 @@ export default function Entradas() {
   };
 
   const excluirEntrada = async (doc: any) => {
-    if (!confirm(`Deseja realmente excluir a entrada do documento ${doc.documento}?\nO estoque será revertido e as obrigações financeiras pendentes ligadas a esta nota serão deletadas.`)) return;
+    try {
+      if (await entradaTemMovimentacao(doc.id)) return alert(MSG_ENTRADA_LANCADA);
+    } catch (e) { return alert("Não foi possível verificar a entrada: " + mensagemErro(e)); }
+    if (!confirm(`Deseja realmente excluir a entrada do documento ${doc.documento}?\nEla não movimentou o estoque; as obrigações financeiras pendentes ligadas a esta nota serão deletadas.`)) return;
     try {
       setCarregandoDetalhes(true);
-      const { data: movs } = await supabase.from('log_movimentacoes').select('produto_id, quantidade').eq('documento_id', doc.id);
-      if (movs) {
-        for (const mov of movs) {
-          const { data: prod } = await supabase.from('log_produtos').select('estoque_atual').eq('id', mov.produto_id).single();
-          if (prod) await supabase.from('log_produtos').update({ estoque_atual: Math.max(0, prod.estoque_atual - mov.quantidade) }).eq('id', mov.produto_id);
-        }
-      }
-      
       await supabase.from('log_ctes').delete().eq('documento_entrada_id', doc.id);
       await supabase.from('log_numeros_serie').delete().eq('documento_entrada', doc.documento);
-      await supabase.from('log_movimentacoes').delete().eq('documento_id', doc.id);
       await supabase.from('fin_lancamentos').delete().eq('documento_origem', doc.documento).eq('status', 'Pendente');
       await supabase.from('log_documentos_entrada').delete().eq('id', doc.id);
 
@@ -221,7 +231,10 @@ export default function Entradas() {
   };
 
   const carregarParaEdicao = async (doc: any) => {
-    if (!confirm("Ao editar, o estoque será recalculado e a conta a pagar pendente será recriada.\nDeseja continuar?")) return;
+    try {
+      if (await entradaTemMovimentacao(doc.id)) return alert(MSG_ENTRADA_LANCADA);
+    } catch (e) { return alert("Não foi possível verificar a entrada: " + mensagemErro(e)); }
+    if (!confirm("Esta entrada ainda não movimentou o estoque. Ao salvar, os itens entram no estoque e a conta a pagar pendente será recriada.\nDeseja continuar?")) return;
     setCarregandoDetalhes(true);
     
     try {
@@ -489,16 +502,9 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
       let docId;
 
       if (editandoId) {
-         const { data: oldMovs } = await supabase.from('log_movimentacoes').select('produto_id, quantidade').eq('documento_id', editandoId);
-         if (oldMovs) {
-            for (const mov of oldMovs) {
-               const { data: prod } = await supabase.from('log_produtos').select('estoque_atual').eq('id', mov.produto_id).single();
-               if (prod) await supabase.from('log_produtos').update({ estoque_atual: Math.max(0, prod.estoque_atual - mov.quantidade) }).eq('id', mov.produto_id);
-            }
-         }
+         if (await entradaTemMovimentacao(editandoId)) throw new Error(MSG_ENTRADA_LANCADA);
          await supabase.from('log_ctes').delete().eq('documento_entrada_id', editandoId);
          await supabase.from('log_numeros_serie').delete().eq('documento_entrada', documento);
-         await supabase.from('log_movimentacoes').delete().eq('documento_id', editandoId);
          await supabase.from('fin_lancamentos').delete().eq('documento_origem', documento).eq('status', 'Pendente');
 
          const { error: updateError } = await supabase.from('log_documentos_entrada').update(cabecalho).eq('id', editandoId);
@@ -508,6 +514,26 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
          const { data: docData, error: docError } = await supabase.from('log_documentos_entrada').insert([cabecalho]).select('id').single();
          if (docError) throw new Error("Erro Cabeçalho: " + docError.message);
          docId = docData.id;
+      }
+
+      // Estoque primeiro, numa única transação (motor do ledger): se um item falhar, nada entra
+      try {
+        await movimentarEstoqueLote(itens.map(item => ({
+          produto_id: item.produtoId,
+          tipo: 'ENTRADA' as const,
+          quantidade: item.quantidade,
+          local_destino_id: localDestino,
+          custo_unitario: item.custo,
+          origem_modulo: 'NF_ENTRADA' as const,
+          documento_ref: documento,
+          documento_id: docId,
+          fornecedor_cliente: fornecedorBusca,
+          centro_custo: centroCusto || 'Geral',
+          observacao: `Recebido por ${usuarioAtual}`,
+        })));
+      } catch (e) {
+        if (!editandoId) await supabase.from('log_documentos_entrada').delete().eq('id', docId);
+        throw new Error("Estoque não movimentado: " + mensagemErro(e));
       }
 
       if (gerarFinanceiro) {
@@ -537,26 +563,12 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
       }
 
       for (const item of itens) {
-        await supabase.from('log_movimentacoes').insert({ 
-            produto_id: item.produtoId, 
-            tipo: 'Entrada', 
-            quantidade: item.quantidade, 
-            custo_unitario: item.custo, 
-            documento_id: docId, 
-            local_id: localDestino, 
-            documento: documento, 
-            fornecedor_cliente: fornecedorBusca,
-            usuario_nome: usuarioAtual,
-            centro_custo: centroCusto || 'Geral'
-        });
-        
         if (item.rastreiaSerie && item.series.length > 0) {
           const payloadSeries = item.series.map(s => ({ produto_id: item.produtoId, numero_serie: s, status: 'Em Estoque', documento_entrada: documento, local_id: localDestino }));
           await supabase.from('log_numeros_serie').insert(payloadSeries);
         }
-        const { data: prodData } = await supabase.from('log_produtos').select('estoque_atual').eq('id', item.produtoId).single();
-        const novoEstoque = (prodData?.estoque_atual || 0) + item.quantidade;
-        await supabase.from('log_produtos').update({ estoque_atual: novoEstoque, custo_base: item.custo }).eq('id', item.produtoId);
+        // Saldo, custo médio e último custo já vieram do motor; custo_base segue a última compra
+        await supabase.from('log_produtos').update({ custo_base: item.custo }).eq('id', item.produtoId);
       }
 
       alert("Entrada registrada e integrada ao Financeiro com sucesso!");

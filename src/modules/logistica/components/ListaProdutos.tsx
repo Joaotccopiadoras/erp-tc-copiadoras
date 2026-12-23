@@ -4,7 +4,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { 
   Package, Plus, Search, Loader2, ListChecks, FileDown, 
-  Table as TableIcon, Database, Edit, ArrowLeftRight, FileText, X, MapPin, CheckCircle2, Activity, RefreshCcw
+  Table as TableIcon, Database, Edit, ArrowLeftRight, Activity, RefreshCcw
 } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
 import { useExportacaoN8N } from "@/shared/hooks/useExportN8N";
@@ -66,9 +66,7 @@ function ExportDropdown({ exportando, carregando, dispararExportacao, getDadosEx
   );
 }
 
-export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, refreshProdutos }: ListaProdutosProps) {
-  const [usuarioAtual, setUsuarioAtual] = useState("Sistema");
-  const [locaisEstoque, setLocaisEstoque] = useState<any[]>([]);
+export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, onInventario, onExtrato, refreshProdutos }: ListaProdutosProps) {
   
   const [modoLote, setModoLote] = useState(false);
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -84,19 +82,6 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
   const [ordenacao, setOrdenacao] = useState("nome_asc");
   const [paginaAtual, setPaginaAtual] = useState(0);
 
-  // ESTADOS DO MODAL DE INVENTÁRIO
-  const [modalSaldosAberto, setModalSaldosAberto] = useState(false);
-  const [produtoSaldos, setProdutoSaldos] = useState<any | null>(null);
-  const [saldosLocais, setSaldosLocais] = useState<any[]>([]);
-  const [salvandoSaldos, setSalvandoSaldos] = useState(false);
-
-  // ESTADOS DO MODAL DE EXTRATO/HISTÓRICO
-  const [modalExtratoAberto, setModalExtratoAberto] = useState(false);
-  const [produtoExtrato, setProdutoExtrato] = useState<any | null>(null);
-  const [movimentacoesProduto, setMovimentacoesProduto] = useState<any[]>([]);
-  const [saldosAtuaisProduto, setSaldosAtuaisProduto] = useState<any[]>([]);
-  const [carregandoExtrato, setCarregandoExtrato] = useState(false);
-
   // Estados dos modais de busca (Spotlight)
   const [modalLoteAberto, setModalLoteAberto] = useState(false);
   const [buscaLote, setBuscaLote] = useState("");
@@ -110,20 +95,6 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
   const { dispararExportacao, exportando } = useExportacaoN8N();
 
   useEffect(() => { setPaginaAtual(0); }, [busca, filtroCategoria, filtroFabricante, filtroCondicao, filtroFamilia, filtroPerfil, ordenacao]);
-
-  useEffect(() => {
-    const fetchDadosAuxiliares = async () => {
-      const { data: locais } = await supabase.from('log_locais_estoque').select('*').order('ordem').order('nome');
-      if (locais) setLocaisEstoque(locais);
-      
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user?.email) {
-        const { data } = await supabase.from('permissoes').select('nome').eq('email', user.email).single();
-        setUsuarioAtual(data?.nome || user.email);
-      }
-    };
-    fetchDadosAuxiliares();
-  }, []);
 
   const extrairUnicos = (campo: string) => Array.from(new Set(produtos.map(p => p[campo]).filter(f => f && f.trim() !== ""))).sort();
   const fabricantesUnicos = extrairUnicos("fabricante");
@@ -166,185 +137,8 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
 
   const getDadosExportacao = () => selecionados.length > 0 ? produtosFiltrados.filter(p => selecionados.includes(p.id)) : produtosFiltrados;
 
-  const abrirSaldosEstoque = async (prod: any) => {
-      setProdutoSaldos(prod);
-      setModalSaldosAberto(true);
-      const { data: saldosSalvos } = await supabase.from('log_produto_saldos').select('*').eq('produto_id', prod.id);
-      const listaSaldos = locaisEstoque.map(local => {
-          const saldoEncontrado = saldosSalvos?.find(s => s.local_id === local.id);
-          return { local_id: local.id, nome: local.nome, tipo: local.tipo || 'Físico', quantidade: saldoEncontrado ? Number(saldoEncontrado.quantidade) : 0 };
-      });
-      setSaldosLocais(listaSaldos);
-  };
-
-  const atualizarQuantidadeLocal = (localId: string, novaQtd: number) => {
-      setSaldosLocais(prev => prev.map(s => s.local_id === localId ? { ...s, quantidade: novaQtd } : s));
-  };
-
-  const salvarSaldosLocais = async () => {
-      setSalvandoSaldos(true);
-      try {
-          const estoqueGlobalRecalculado = saldosLocais.reduce((acc, curr) => acc + Number(curr.quantidade), 0);
-          const diferenca = estoqueGlobalRecalculado - (produtoSaldos.estoque_atual || 0);
-
-          for (const s of saldosLocais) {
-              await supabase.from('log_produto_saldos').upsert({ produto_id: produtoSaldos.id, local_id: s.local_id, quantidade: s.quantidade }, { onConflict: 'produto_id, local_id' });
-          }
-          await supabase.from('log_produtos').update({ estoque_atual: estoqueGlobalRecalculado }).eq('id', produtoSaldos.id);
-
-          if (diferenca !== 0) {
-              await supabase.from('log_movimentacoes').insert({
-                  produto_id: produtoSaldos.id, tipo: 'Ajuste', quantidade: diferenca, 
-                  documento: 'INV-' + new Date().getTime(), fornecedor_cliente: 'Balanço Físico',
-                  usuario_nome: usuarioAtual, centro_custo: 'Ajuste de Inventário'
-              });
-          }
-          alert("Inventário concluído! O estoque global e físico foram sincronizados.");
-          setModalSaldosAberto(false);
-          refreshProdutos(); 
-      } catch (e: any) { alert("Erro ao atualizar saldos: " + e.message); } 
-      finally { setSalvandoSaldos(false); }
-  };
-
-  const abrirExtrato = async (prod: any) => {
-    setProdutoExtrato(prod);
-    setModalExtratoAberto(true);
-    setCarregandoExtrato(true);
-    try {
-        const { data: saldosSalvos } = await supabase.from('log_produto_saldos').select('*').eq('produto_id', prod.id).gt('quantidade', 0);
-        const saldosMapeados = (saldosSalvos || []).map(s => {
-            const localEncontrado = locaisEstoque.find(l => l.id === s.local_id);
-            return { nome: localEncontrado?.nome || 'Local Desconhecido', quantidade: s.quantidade };
-        });
-        setSaldosAtuaisProduto(saldosMapeados);
-        const { data: movs } = await supabase.from('log_movimentacoes').select('*').eq('produto_id', prod.id).order('data_movimentacao', { ascending: false }).limit(50);
-        if (movs) setMovimentacoesProduto(movs);
-    } catch(e) { console.error(e); }
-    finally { setCarregandoExtrato(false); }
-  };
-
   return (
     <div className="space-y-6">
-
-      {/* MODAL DE INVENTÁRIO (Sincronização de Saldos Físicos) */}
-      {modalSaldosAberto && produtoSaldos && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in">
-              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col">
-                  <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-emerald-50">
-                      <div>
-                          <h2 className="text-lg font-black text-emerald-900 flex items-center gap-2"><ArrowLeftRight className="w-5 h-5 text-emerald-600"/> Inventário de Estoque</h2>
-                          <p className="text-xs text-emerald-700 font-bold mt-1 uppercase tracking-widest">{produtoSaldos.sku} - {produtoSaldos.nome}</p>
-                      </div>
-                      <button onClick={() => setModalSaldosAberto(false)} className="p-2 text-emerald-600 hover:bg-emerald-100 rounded-full"><X className="w-5 h-5"/></button>
-                  </div>
-                  <div className="p-6 bg-slate-50 border-b">
-                      <div className="flex justify-between items-center bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                          <div>
-                              <p className="text-xs font-bold text-slate-500 uppercase">Estoque Global Recalculado</p>
-                              <p className="text-xs text-slate-400 mt-1 max-w-sm">Este valor substituirá o valor antigo do catálogo assim que você salvar o balanço.</p>
-                          </div>
-                          <div className="text-3xl font-black text-slate-800 bg-slate-100 px-6 py-2 rounded-lg border flex flex-col items-end">
-                              <div>{saldosLocais.reduce((acc, curr) => acc + Number(curr.quantidade), 0)} <span className="text-base font-medium text-slate-500">un</span></div>
-                              <div className="text-[10px] text-slate-400 font-medium">Antigo: {produtoSaldos.estoque_atual || 0} un</div>
-                          </div>
-                      </div>
-                  </div>
-                  <div className="p-6 space-y-3 max-h-[50vh] overflow-y-auto">
-                      <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Contagem Física por Locais</h3>
-                      {saldosLocais.map(local => (
-                          <div key={local.local_id} className="flex justify-between items-center p-3 bg-white border border-slate-200 rounded-lg shadow-sm hover:border-emerald-300 transition-colors">
-                              <div className="flex items-center gap-3">
-                                  <div className="bg-slate-100 p-2 rounded-lg"><MapPin className="w-4 h-4 text-slate-500"/></div>
-                                  <div><p className="font-bold text-slate-800 text-sm">{local.nome}</p><p className="text-[10px] uppercase text-slate-500">{local.tipo}</p></div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold text-slate-400 uppercase mr-2">Físico:</span>
-                                  <Input type="number" value={local.quantidade} onChange={e => atualizarQuantidadeLocal(local.local_id, parseFloat(e.target.value) || 0)} className="w-24 text-center font-bold text-emerald-700 bg-emerald-50 border-emerald-200 focus-visible:ring-emerald-500" />
-                              </div>
-                          </div>
-                      ))}
-                  </div>
-                  <div className="p-5 border-t border-slate-100 bg-white flex justify-end gap-3">
-                      <Button variant="outline" onClick={() => setModalSaldosAberto(false)}>Cancelar</Button>
-                      <Button onClick={salvarSaldosLocais} disabled={salvandoSaldos} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2">
-                          {salvandoSaldos ? "Sincronizando..." : <><CheckCircle2 className="w-4 h-4"/> Confirmar Balanço e Sincronizar</>}
-                      </Button>
-                  </div>
-              </div>
-          </div>
-      )}
-
-      {/* MODAL DE EXTRATO (FICHA DO PRODUTO) */}
-      {modalExtratoAberto && produtoExtrato && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in">
-              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col h-[90vh]">
-                  <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-indigo-50 shrink-0">
-                      <div>
-                          <h2 className="text-xl font-black text-indigo-900 flex items-center gap-2"><FileText className="w-5 h-5 text-indigo-600"/> Ficha do Produto</h2>
-                          <p className="text-xs text-indigo-700 font-bold mt-1 uppercase tracking-widest">{produtoExtrato.sku} - {produtoExtrato.nome}</p>
-                      </div>
-                      <button onClick={() => setModalExtratoAberto(false)} className="p-2 text-indigo-600 hover:bg-indigo-100 rounded-full"><X className="w-5 h-5"/></button>
-                  </div>
-                  <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                      <div className="space-y-3">
-                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2"><MapPin className="w-4 h-4"/> Onde está guardado? (Saldos Físicos)</h3>
-                          <div className="flex gap-3 flex-wrap">
-                              {carregandoExtrato ? <Loader2 className="w-5 h-5 animate-spin text-slate-400"/> : saldosAtuaisProduto.length === 0 ? (
-                                  <p className="text-sm text-slate-500 italic bg-slate-50 px-4 py-2 rounded-md border border-slate-200">Nenhum saldo distribuído. Faça o Inventário.</p>
-                              ) : (
-                                  saldosAtuaisProduto.map((s, i) => (
-                                      <div key={i} className="bg-white border border-slate-200 shadow-sm rounded-lg px-4 py-3 flex flex-col items-center justify-center min-w-[120px]">
-                                          <span className="text-2xl font-black text-emerald-600">{s.quantidade}</span>
-                                          <span className="text-[10px] font-bold text-slate-500 uppercase mt-1 text-center leading-tight">{s.nome}</span>
-                                      </div>
-                                  ))
-                              )}
-                          </div>
-                      </div>
-                      <div className="space-y-3 pt-6 border-t border-slate-100">
-                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2"><Activity className="w-4 h-4"/> Extrato de Movimentações (Auditoria)</h3>
-                          <div className="border border-slate-200 rounded-lg overflow-hidden">
-                              <table className="w-full text-left border-collapse text-sm">
-                                  <thead>
-                                      <tr className="bg-slate-100 text-slate-600 text-[10px] uppercase tracking-wider">
-                                          <th className="p-3 font-semibold border-b">Data / Responsável</th>
-                                          <th className="p-3 font-semibold border-b">Natureza / Origem</th>
-                                          <th className="p-3 font-semibold border-b">Documento</th>
-                                          <th className="p-3 font-semibold border-b text-right">Movimentação</th>
-                                      </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-slate-100">
-                                      {carregandoExtrato ? <tr><td colSpan={4} className="p-8 text-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin mx-auto"/></td></tr> : movimentacoesProduto.length === 0 ? (
-                                          <tr><td colSpan={4} className="p-8 text-center text-slate-400 italic">Nenhuma movimentação registrada.</td></tr>
-                                      ) : movimentacoesProduto.map((mov, i) => {
-                                          const isEntrada = mov.tipo === 'Entrada' || (mov.tipo === 'Ajuste' && mov.quantidade > 0);
-                                          const isSaida = mov.tipo === 'Saída' || (mov.tipo === 'Ajuste' && mov.quantidade < 0);
-                                          return (
-                                              <tr key={i} className="hover:bg-slate-50 transition-colors">
-                                                  <td className="p-3">
-                                                      <p className="font-bold text-slate-800">{new Date(mov.data_movimentacao).toLocaleDateString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
-                                                      <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5"><Database className="w-3 h-3"/> {mov.usuario_nome || 'Sistema'}</p>
-                                                  </td>
-                                                  <td className="p-3">
-                                                      <p className="font-semibold text-slate-700 text-sm">{mov.fornecedor_cliente || 'Ajuste Interno'}</p>
-                                                      <p className="text-[10px] text-slate-500 mt-0.5 bg-slate-100 inline-block px-1.5 rounded">C.C: {mov.centro_custo || 'Geral'}</p>
-                                                  </td>
-                                                  <td className="p-3"><span className="text-xs font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">{mov.documento || 'Sem Ref'}</span></td>
-                                                  <td className="p-3 text-right">
-                                                      <p className={`font-black text-base ${isEntrada ? 'text-emerald-600' : isSaida ? 'text-rose-600' : 'text-slate-600'}`}>{mov.quantidade > 0 ? '+' : ''}{mov.quantidade}</p>
-                                                      <p className="text-[9px] font-bold text-slate-400 uppercase">{mov.tipo}</p>
-                                                  </td>
-                                              </tr>
-                                          )
-                                      })}
-                                  </tbody>
-                              </table>
-                          </div>
-                      </div>
-                  </div>
-              </div>
-          </div>
-      )}
 
       {/* CABEÇALHO DA TELA */}
       <div className="flex justify-between items-center">
@@ -483,10 +277,10 @@ export default function ListaProdutos({ produtos, carregando, onNovo, onEditar, 
                       </div>
                       
                       <div className="flex flex-col gap-1 ml-2 border-l border-slate-200 pl-3">
-                          <Button variant="outline" size="sm" onClick={() => abrirExtrato(prod)} className="h-7 text-xs font-bold text-indigo-700 border-indigo-200 hover:bg-indigo-50 gap-1 bg-indigo-50/30" title="Ver histórico">
+                          <Button variant="outline" size="sm" onClick={() => onExtrato(prod)} className="h-7 text-xs font-bold text-indigo-700 border-indigo-200 hover:bg-indigo-50 gap-1 bg-indigo-50/30" title="Ver histórico">
                               <Search className="w-3 h-3"/> Extrato
                           </Button>
-                          <Button variant="outline" size="sm" onClick={() => abrirSaldosEstoque(prod)} className="h-7 text-xs font-bold text-emerald-700 border-emerald-200 hover:bg-emerald-50 gap-1 bg-emerald-50/30" title="Balanço Físico">
+                          <Button variant="outline" size="sm" onClick={() => onInventario(prod)} className="h-7 text-xs font-bold text-emerald-700 border-emerald-200 hover:bg-emerald-50 gap-1 bg-emerald-50/30" title="Balanço Físico">
                               <ArrowLeftRight className="w-3 h-3"/> Inventário
                           </Button>
                           <Button variant="outline" size="sm" onClick={() => onEditar(prod)} className="h-7 text-xs text-slate-500 hover:text-stone-700 gap-1">

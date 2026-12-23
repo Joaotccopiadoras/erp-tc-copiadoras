@@ -5,6 +5,8 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Briefcase, ShoppingBag, FileText, Printer, CheckCircle2, Plus, Search, Trash2, DollarSign, ArrowRight, Users, Percent, Calculator, FileCheck, PackageMinus, Landmark } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
+import { mensagemErro } from "@/shared/lib/supabase/db";
+import { avisoSaldoNegativo, movimentarEstoqueLote, type MovimentoEstoque } from "@/features/estoque-movimentar";
 
 /** Selo do documento de origem (ex.: orçamento gerado pelo Recondicionamento, OSR-000123). */
 function OrigemBadge({ documentoRef }: { documentoRef?: string | null }) {
@@ -221,19 +223,28 @@ export default function Comercial() {
       
       if (!itensDoPedido || itensDoPedido.length === 0) return alert("Pedido sem itens.");
 
-      for (const item of itensDoPedido) {
-        // Linha de serviço (ex.: orçamento do Recondicionamento) não movimenta estoque
-        if (!(item as unknown as { produto_id: string | null }).produto_id) continue;
-        const { data: prodData } = await supabase.from('log_produtos').select('estoque_atual').eq('id', item.produto_id).single();
-        if (prodData) {
-            const novoEstoque = Math.max(0, prodData.estoque_atual - item.quantidade);
-            await supabase.from('log_produtos').update({ estoque_atual: novoEstoque }).eq('id', item.produto_id);
-        }
-        await supabase.from('log_movimentacoes').insert({
-            produto_id: item.produto_id, tipo: 'Saída', quantidade: item.quantidade, 
-            documento: `PED-${pedido.numero_pedido}`, fornecedor_cliente: pedido.cliente_nome,
-            observacoes: 'Faturamento de Venda'
-        });
+      // Baixa pelo motor do ledger, tudo numa transação (se um item falhar, nada é baixado).
+      // Saldo negativo controlado: a venda pode sair antes da NF de compra; a entrada da NF reconcilia.
+      // Linha de serviço (ex.: orçamento do Recondicionamento) não movimenta estoque.
+      // Sem local informado, o servidor baixa de um local que permite venda com saldo (sem saldo: do local de venda).
+      const movimentos: MovimentoEstoque[] = itensDoPedido
+        .filter(item => !!(item as unknown as { produto_id: string | null }).produto_id)
+        .map(item => ({
+          produto_id: item.produto_id as string,
+          tipo: 'SAIDA',
+          quantidade: Number(item.quantidade),
+          origem_modulo: 'VENDA',
+          documento_ref: `PED-${pedido.numero_pedido}`,
+          fornecedor_cliente: pedido.cliente_nome,
+          centro_custo: 'Comercial',
+          observacao: 'Faturamento de Venda',
+          permitir_negativo: true,
+        }));
+      let avisoNegativo: string | null = null;
+      try {
+        avisoNegativo = avisoSaldoNegativo(await movimentarEstoqueLote(movimentos));
+      } catch (e) {
+        throw new Error("Estoque não baixado (nada foi faturado): " + mensagemErro(e));
       }
 
       const payloadFin = {
@@ -252,7 +263,8 @@ export default function Comercial() {
 
       await supabase.from('com_pedidos_venda').update({ status: 'Faturado' }).eq('id', pedido.id);
 
-      alert(`Pedido #${pedido.numero_pedido} Faturado com sucesso! Estoque atualizado e Receita gerada.`);
+      alert(`Pedido #${pedido.numero_pedido} Faturado com sucesso! Estoque atualizado e Receita gerada.` +
+        (avisoNegativo ? `\n\nAtenção: ${avisoNegativo}` : ''));
       fetchPedidos();
       setPedidoSelecionado(null);
 

@@ -5,6 +5,8 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Wrench, Barcode, Loader2, Plus, Search, Trash2, Printer, CheckCircle2, Clock, PlayCircle, FileText, ArrowLeft, Package, User, Toolbox, Landmark, AlertCircle, Eraser } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
+import { mensagemErro } from "@/shared/lib/supabase/db";
+import { avisoSaldoNegativo, movimentarEstoqueLote, type MovimentoEstoque } from "@/features/estoque-movimentar";
 import { OsrVinculosOstCard } from "@/widgets/osr-vinculos-ost";
 
 type PecaOS = { id: string; produtoId: string; nome: string; quantidade: number; preco: number; estoqueAtual: number };
@@ -198,21 +200,30 @@ export default function OrdensServico() {
     
     setSalvandoOS(true);
     try {
-      // 1. Salva a OS para garantir que os dados estão atualizados
-      await salvarExecucao('Faturada');
-
-      // 2. Baixa de Estoque
-      for (const p of pecas) {
-        const { data: prodData } = await supabase.from('log_produtos').select('estoque_atual').eq('id', p.produtoId).single();
-        if (prodData) {
-            const novoEst = Math.max(0, prodData.estoque_atual - p.quantidade);
-            await supabase.from('log_produtos').update({ estoque_atual: novoEst }).eq('id', p.produtoId);
-        }
-        await supabase.from('log_movimentacoes').insert({
-            produto_id: p.produtoId, tipo: 'Saída', quantidade: p.quantidade, 
-            documento: `OS-${osSelecionada.numero_os}`, fornecedor_cliente: osSelecionada.cliente_nome, observacoes: 'Aplicação em OS'
-        });
+      // 1. Baixa das peças pelo motor do ledger, numa transação (se uma falhar, nada é baixado nem faturado).
+      //    Saldo negativo controlado: a peça pode ser aplicada antes da NF de compra; a entrada da NF reconcilia.
+      const movimentos: MovimentoEstoque[] = pecas
+        .filter(p => !!p.produtoId)
+        .map(p => ({
+          produto_id: p.produtoId,
+          tipo: 'SAIDA',
+          quantidade: Number(p.quantidade),
+          origem_modulo: 'OST',
+          documento_ref: `OS-${osSelecionada.numero_os}`,
+          fornecedor_cliente: osSelecionada.cliente_nome,
+          centro_custo: 'Assistência Técnica',
+          observacao: 'Aplicação em OS',
+          permitir_negativo: true,
+        }));
+      let avisoNegativo: string | null = null;
+      try {
+        avisoNegativo = avisoSaldoNegativo(await movimentarEstoqueLote(movimentos));
+      } catch (e) {
+        throw new Error("Peças não baixadas (a OS não foi faturada): " + mensagemErro(e));
       }
+
+      // 2. Salva a OS como faturada
+      await salvarExecucao('Faturada');
 
       // 3. Gera Financeiro
       const tPecas = pecas.reduce((a, b) => a + (b.quantidade * b.preco), 0);
@@ -231,7 +242,8 @@ export default function OrdensServico() {
       };
       await supabase.from('fin_lancamentos').insert([payloadFin]);
 
-      alert("OS Faturada com sucesso! Estoque e Financeiro atualizados.");
+      alert("OS Faturada com sucesso! Estoque e Financeiro atualizados." +
+        (avisoNegativo ? `\n\nAtenção: ${avisoNegativo}` : ''));
       fetchOrdens(); setOsSelecionada(null);
     } catch (e: any) { alert("Erro ao Faturar: " + e.message); } finally { setSalvandoOS(false); }
   };

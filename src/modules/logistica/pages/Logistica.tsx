@@ -108,7 +108,6 @@ export default function Logistica() {
         {modalExtratoAberto && produtoAlvo && (
           <ModalExtrato 
             produto={produtoAlvo}
-            locais={locaisEstoque}
             onClose={() => setModalExtratoAberto(false)}
           />
         )}

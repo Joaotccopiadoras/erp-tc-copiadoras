@@ -7,13 +7,20 @@ export interface ResultadoAtendimento {
   quantidade: number;
   saldo_anterior: number;
   saldo_atual: number;
+  local_id: string;
+  local_nome: string;
+  saldo_local_anterior: number;
+  saldo_local_atual: number;
   movimentacao_id: string;
   documento: string;
 }
 
-/** Entrega e baixa do estoque, atômico no servidor (fn_req_atender). */
-export async function atenderRequisicao(reqId: string): Promise<ResultadoAtendimento> {
-  const { data, error } = await db.rpc("fn_req_atender", { p_req_id: reqId });
+/**
+ * Entrega e baixa do estoque pelo motor de movimentação, atômico no servidor (fn_req_atender).
+ * Sem local: o servidor usa o padrão (OSR ou entrada) e, sem saldo nele, o primeiro local ativo com saldo.
+ */
+export async function atenderRequisicao(reqId: string, localId: string | null): Promise<ResultadoAtendimento> {
+  const { data, error } = await db.rpc("fn_req_atender", { p_req_id: reqId, p_local_id: localId });
   if (error) throw error;
   return data as ResultadoAtendimento;
 }
