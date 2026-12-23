@@ -6,8 +6,9 @@ import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { PackageOpen, Plus, Save, Trash2, Barcode, CheckCircle2, ArrowLeft, FileCode2, AlertTriangle, FileText, Truck, MapPin, Calculator, History, Search, Eye, X, Loader2, Receipt, Pencil, Eraser, Landmark, Calendar, Bot } from "lucide-react";
 import { supabase } from "@/shared/lib/supabase/client";
-import { mensagemErro } from "@/shared/lib/supabase/db";
+import { db, mensagemErro } from "@/shared/lib/supabase/db";
 import { movimentarEstoqueLote } from "@/features/estoque-movimentar";
+import { ProdutoSearchModal, type ProdutoCatalogo } from "@/entities/produto";
 
 const MSG_ENTRADA_LANCADA =
   "Esta entrada já foi lançada no estoque e o extrato de movimentações não pode ser alterado nem excluído.\n" +
@@ -21,6 +22,32 @@ async function entradaTemMovimentacao(docId: string): Promise<boolean> {
     .eq('documento_id', docId);
   if (error) throw error;
   return (count ?? 0) > 0;
+}
+
+/** Dados do produto que a entrada usa (série, custo base e fator da embalagem). */
+type ProdutoEntrada = {
+  id: string;
+  sku: string | null;
+  nome: string;
+  rastreia_serie: boolean | null;
+  custo_base: number | null;
+  fator_conversao: number | null;
+};
+const COLUNAS_PRODUTO_ENTRADA = 'id, sku, nome, rastreia_serie, custo_base, fator_conversao';
+
+async function buscarProdutoEntrada(id: string): Promise<ProdutoEntrada> {
+  const { data, error } = await db.from('log_produtos').select(COLUNAS_PRODUTO_ENTRADA).eq('id', id).single();
+  if (error) throw error;
+  return data as unknown as ProdutoEntrada;
+}
+
+/** Produtos do XML/IA pelo SKU, direto no servidor (sem carregar o catálogo inteiro). */
+async function buscarProdutosPorSku(skus: string[]): Promise<ProdutoEntrada[]> {
+  const unicos = Array.from(new Set(skus.map(s => s.trim()).filter(Boolean)));
+  if (unicos.length === 0) return [];
+  const { data, error } = await db.from('log_produtos').select(COLUNAS_PRODUTO_ENTRADA).in('sku', unicos);
+  if (error) throw error;
+  return (data ?? []) as unknown as ProdutoEntrada[];
 }
 
 type ItemEntrada = {
@@ -84,10 +111,9 @@ export default function Entradas() {
   const [categoriasFin, setCategoriasFin] = useState<any[]>([]);
   const [categoriaFinId, setCategoriaFinId] = useState("");
 
-  const [produtosBD, setProdutosBD] = useState<any[]>([]);
   const [fornecedoresBD, setFornecedoresBD] = useState<any[]>([]);
   const [locaisBD, setLocaisBD] = useState<any[]>([]);
-  const [buscaProduto, setBuscaProduto] = useState("");
+  const [modalProduto, setModalProduto] = useState<{ modo: 'adicionar' } | { modo: 'vincular'; index: number } | null>(null);
   const [itens, setItens] = useState<ItemEntrada[]>([]);
   
   const [indexBipagem, setIndexBipagem] = useState<number | null>(null);
@@ -162,13 +188,11 @@ export default function Entradas() {
       if (data?.nome) setUsuarioAtual(data.nome); else setUsuarioAtual(user.email);
     }
 
-    const [prodRes, fornRes, locRes, catFinRes] = await Promise.all([
-      supabase.from('log_produtos').select('id, sku, nome, rastreia_serie, custo_base, fator_conversao').order('nome'),
+    const [fornRes, locRes, catFinRes] = await Promise.all([
       supabase.from('log_fornecedores').select('id, razao_social, nome_fantasia, cnpj_cpf, codigo_sequencial, is_transportadora'), 
       supabase.from('log_locais_estoque').select('id, nome').filter('ativo', 'eq', true).order('ordem').order('nome'),
       supabase.from('fin_categorias').select('id, nome').eq('tipo', 'Despesa')
     ]);
-    if (prodRes.data) setProdutosBD(prodRes.data);
     if (fornRes.data) setFornecedoresBD(fornRes.data);
     if (locRes.data) {
         setLocaisBD(locRes.data);
@@ -198,7 +222,7 @@ export default function Entradas() {
     setModalidadeFrete("0 - CIF"); setTransportadoraBusca(""); setTransportadoraId(null); setCteNumero(""); setCteChave(""); setValorFrete(0);
     setValorIcms(0); setValorIcmsSt(0); setValorIpi(0); setValorPis(0); setValorCofins(0); setValorOutros(0);
     setFaturas([]);
-    setItens([]); setBuscaProduto(""); setSerialInput(""); setIndexBipagem(null); setModo("formulario");
+    setItens([]); setModalProduto(null); setSerialInput(""); setIndexBipagem(null); setModo("formulario");
   };
 
   const fetchHistorico = async () => {
@@ -401,14 +425,16 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
       if (arrayItens.length > 0) {
           const novosItens: ItemEntrada[] = [];
           
+          const produtosXml = await buscarProdutosPorSku(
+              arrayItens.flatMap((item: any) => [item.sku, item.codigo]).filter(Boolean).map(String));
           arrayItens.forEach((item: any) => {
               const qCom = parseFloat(item.quantidade) || 0;
               const vUnCom = parseFloat(item.valor_unitario) || parseFloat(item.preco) || 0;
-              const match = produtosBD.find(p => p.sku === item.sku || p.sku === item.codigo);
+              const match = produtosXml.find(p => !!p.sku && (p.sku === item.sku || p.sku === item.codigo));
 
               if (match) {
                   novosItens.push({ 
-                      produtoId: match.id, sku: match.sku, nome: match.nome, rastreiaSerie: match.rastreia_serie, 
+                      produtoId: match.id, sku: match.sku ?? "", nome: match.nome, rastreiaSerie: !!match.rastreia_serie, 
                       quantidade: qCom, qtdEmbalagem: qCom, fatorConversao: match.fator_conversao || 1, 
                       custo: vUnCom, custoEmbalagem: vUnCom, series: [] 
                   });
@@ -431,12 +457,11 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
     }
   };
 
-  const vincularProdutoXML = (index: number, buscaValor: string) => {
-    const match = produtosBD.find(p => `${p.sku || 'S/N'} - ${p.nome}` === buscaValor);
-    if (match) {
+  const vincularProdutoXML = (index: number, match: ProdutoEntrada) => {
+    if (itens[index]) {
       const novos = [...itens];
-      novos[index].produtoId = match.id; novos[index].sku = match.sku; novos[index].nome = match.nome;
-      novos[index].rastreiaSerie = match.rastreia_serie; novos[index].precisaMapeamento = false; 
+      novos[index].produtoId = match.id; novos[index].sku = match.sku ?? ""; novos[index].nome = match.nome;
+      novos[index].rastreiaSerie = !!match.rastreia_serie; novos[index].precisaMapeamento = false; 
       novos[index].fatorConversao = match.fator_conversao || 1;
       novos[index].quantidade = novos[index].qtdEmbalagem * novos[index].fatorConversao;
       novos[index].custo = novos[index].fatorConversao > 0 ? novos[index].custoEmbalagem / novos[index].fatorConversao : 0;
@@ -445,22 +470,31 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
     }
   };
 
-  const adicionarProdutoPorBusca = () => {
-    if (!buscaProduto) return;
-    const produtoEncontrado = produtosBD.find(p => `${p.sku || 'S/N'} - ${p.nome}` === buscaProduto);
-    if (!produtoEncontrado) return alert("Produto não encontrado no catálogo.");
+  const adicionarProduto = (produtoEncontrado: ProdutoEntrada) => {
 
     const indexExistente = itens.findIndex(i => i.produtoId === produtoEncontrado.id && !i.precisaMapeamento);
     if (indexExistente >= 0) {
       atualizarItemConversao(indexExistente, 'qtdEmbalagem', itens[indexExistente].qtdEmbalagem + 1);
     } else {
       setItens([...itens, { 
-          produtoId: produtoEncontrado.id, sku: produtoEncontrado.sku, nome: produtoEncontrado.nome, rastreiaSerie: produtoEncontrado.rastreia_serie, 
+          produtoId: produtoEncontrado.id, sku: produtoEncontrado.sku ?? "", nome: produtoEncontrado.nome, rastreiaSerie: !!produtoEncontrado.rastreia_serie, 
           quantidade: 1 * (produtoEncontrado.fator_conversao || 1), qtdEmbalagem: 1, fatorConversao: produtoEncontrado.fator_conversao || 1, 
           custo: produtoEncontrado.custo_base || 0, custoEmbalagem: produtoEncontrado.custo_base || 0, series: [] 
       }]);
     }
-    setBuscaProduto(""); 
+  };
+
+  /** Produto escolhido no modal do catálogo: adiciona à nota ou vincula o item do XML. */
+  const escolherProdutoCatalogo = async (p: ProdutoCatalogo) => {
+    const alvo = modalProduto;
+    setModalProduto(null);
+    try {
+      const produto = await buscarProdutoEntrada(p.id);
+      if (alvo?.modo === 'vincular') vincularProdutoXML(alvo.index, produto);
+      else adicionarProduto(produto);
+    } catch (e) {
+      alert("Erro ao carregar o produto: " + mensagemErro(e));
+    }
   };
 
   const atualizarItemConversao = (index: number, campo: 'qtdEmbalagem' | 'fatorConversao' | 'custoEmbalagem', valor: number) => {
@@ -587,7 +621,12 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
   return (
     <AppLayout>
       <div className="space-y-6 max-w-6xl mx-auto mb-12 relative">
-        <datalist id="lista-produtos-bd">{produtosBD.map((p) => <option key={p.id} value={`${p.sku || 'S/N'} - ${p.nome}`} />)}</datalist>
+        <ProdutoSearchModal
+          isOpen={modalProduto !== null}
+          onClose={() => setModalProduto(null)}
+          onSelect={escolherProdutoCatalogo}
+          titulo={modalProduto?.modo === 'vincular' ? "Vincular item da nota ao catálogo" : "Adicionar produto à entrada"}
+        />
         <input type="file" accept=".xml,.pdf,image/*" ref={fileInputRef} style={{ display: "none" }} onChange={processarDocumentoComIA} />
 
         {/* LOADING OVERLAY DA IA */}
@@ -749,8 +788,8 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
                       </Select>
                     </div>
                     <div className="flex items-center gap-2 flex-1 max-w-lg">
-                      <Input list="lista-produtos-bd" value={buscaProduto} onChange={e => setBuscaProduto(e.target.value)} placeholder="Inserção Manual: Buscar SKU ou Nome..." onKeyDown={(e) => { if(e.key === 'Enter') adicionarProdutoPorBusca(); }} />
-                      <Button onClick={adicionarProdutoPorBusca} variant="outline" className="shrink-0"><Plus className="w-4 h-4" /> Adicionar</Button>
+                      <Button onClick={() => setModalProduto({ modo: 'adicionar' })} variant="outline" className="w-full justify-start text-slate-500 font-normal"><Search className="w-4 h-4 mr-2" /> Inserção manual: buscar no catálogo (nome, SKU, código alternativo, modelo...)</Button>
+                      <Button onClick={() => setModalProduto({ modo: 'adicionar' })} variant="outline" className="shrink-0"><Plus className="w-4 h-4" /> Adicionar</Button>
                     </div>
                   </div>
 
@@ -779,7 +818,7 @@ const processarDocumentoComIA = async (event: React.ChangeEvent<HTMLInputElement
                                 {!item.precisaMapeamento ? (
                                   <><p className="font-semibold text-slate-800 text-sm">{item.nome}</p><p className="text-[10px] text-slate-500 font-mono">SKU: {item.sku}</p></>
                                 ) : (
-                                  <div className="space-y-2"><p className="text-xs text-amber-700 font-medium flex items-center gap-1"><AlertTriangle className="w-3 h-3"/> Original: {item.nomeOriginalXML}</p><Input list="lista-produtos-bd" placeholder="Vincule ao Catálogo..." className="h-8 text-xs border-amber-300" onChange={(e) => vincularProdutoXML(index, e.target.value)} /></div>
+                                  <div className="space-y-2"><p className="text-xs text-amber-700 font-medium flex items-center gap-1"><AlertTriangle className="w-3 h-3"/> Original: {item.nomeOriginalXML}</p><Button type="button" size="sm" variant="outline" className="h-8 text-xs border-amber-300 text-amber-800 hover:bg-amber-50" onClick={() => setModalProduto({ modo: 'vincular', index })}><Search className="w-3 h-3 mr-1" /> Vincular ao catálogo</Button></div>
                                 )}
                               </td>
                               <td className="p-3 text-center">

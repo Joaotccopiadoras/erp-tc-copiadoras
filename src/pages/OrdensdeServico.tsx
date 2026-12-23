@@ -7,6 +7,7 @@ import { Wrench, Barcode, Loader2, Plus, Search, Trash2, Printer, CheckCircle2, 
 import { supabase } from "@/shared/lib/supabase/client";
 import { mensagemErro } from "@/shared/lib/supabase/db";
 import { avisoSaldoNegativo, movimentarEstoqueLote, type MovimentoEstoque } from "@/features/estoque-movimentar";
+import { ProdutoSearchModal, type ProdutoCatalogo } from "@/entities/produto";
 import { OsrVinculosOstCard } from "@/widgets/osr-vinculos-ost";
 
 type PecaOS = { id: string; produtoId: string; nome: string; quantidade: number; preco: number; estoqueAtual: number };
@@ -17,7 +18,6 @@ export default function OrdensServico() {
 
   // DADOS BASE
   const [clientesBD, setClientesBD] = useState<any[]>([]);
-  const [produtosBD, setProdutosBD] = useState<any[]>([]);
   const [catReceitaId, setCatReceitaId] = useState("");
 
   // ESTADOS: ABERTURA DE CHAMADO
@@ -36,7 +36,7 @@ export default function OrdensServico() {
   const [statusOS, setStatusOS] = useState("");
   const [laudo, setLaudo] = useState("");
   
-  const [buscaPeca, setBuscaPeca] = useState("");
+  const [buscandoPeca, setBuscandoPeca] = useState(false);
   const [pecas, setPecas] = useState<PecaOS[]>([]);
   
   const [descServico, setDescServico] = useState("");
@@ -80,13 +80,11 @@ export default function OrdensServico() {
   }, [abaAtiva]);
 
   const fetchDadosBase = async () => {
-    const [cliRes, prodRes, catRes] = await Promise.all([
+    const [cliRes, catRes] = await Promise.all([
       supabase.from('log_clientes').select('id, razao_social, nome_fantasia'),
-      supabase.from('log_produtos').select('id, sku, nome, preco_venda, estoque_atual'),
       supabase.from('fin_categorias').select('id').eq('tipo', 'Receita').limit(1).single()
     ]);
     if (cliRes.data) setClientesBD(cliRes.data);
-    if (prodRes.data) setProdutosBD(prodRes.data);
     if (catRes.data) setCatReceitaId(catRes.data.id);
   };
 
@@ -147,13 +145,9 @@ export default function OrdensServico() {
   };
 
   // --- ADICIONAR PEÇAS E SERVIÇOS NA OS ---
-  const adicionarPeca = () => {
-    if (!buscaPeca) return;
-    const prod = produtosBD.find(p => p.nome === buscaPeca || `${p.sku || 'S/N'} - ${p.nome}` === buscaPeca);
-    if (!prod) return alert("Peça não encontrada no estoque.");
-
-    setPecas([...pecas, { id: crypto.randomUUID(), produtoId: prod.id, nome: prod.nome, quantidade: 1, preco: prod.preco_venda || 0, estoqueAtual: prod.estoque_atual || 0 }]);
-    setBuscaPeca("");
+  // Peça escolhida no modal do catálogo (busca paginada no servidor)
+  const adicionarPeca = (prod: ProdutoCatalogo) => {
+    setPecas(prev => [...prev, { id: crypto.randomUUID(), produtoId: prod.id, nome: prod.nome, quantidade: 1, preco: prod.preco_venda || 0, estoqueAtual: prod.saldo_disponivel_total }]);
   };
 
   const adicionarServico = () => {
@@ -258,7 +252,13 @@ export default function OrdensServico() {
     <AppLayout>
       <div className="space-y-6 max-w-6xl mx-auto mb-12">
         <datalist id="os-clientes">{clientesBD.map((c) => <option key={c.id} value={c.nome_fantasia || c.razao_social} />)}</datalist>
-        <datalist id="os-pecas">{produtosBD.map((p) => <option key={p.id} value={`${p.sku || 'S/N'} - ${p.nome}`} />)}</datalist>
+        <ProdutoSearchModal
+          isOpen={buscandoPeca}
+          onClose={() => setBuscandoPeca(false)}
+          onSelect={adicionarPeca}
+          titulo="Adicionar peça ou insumo à OS"
+          avisoSemSaldo
+        />
 
         {/* CABEÇALHO */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-4">
@@ -417,8 +417,8 @@ export default function OrdensServico() {
                             <h4 className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2"><Package className="w-4 h-4 text-indigo-500"/> Peças e Insumos Aplicados</h4>
                             {osSelecionada.status !== 'Faturada' && (
                                 <div className="flex gap-2">
-                                    <Input list="os-pecas" value={buscaPeca} onChange={e => setBuscaPeca(e.target.value)} onKeyDown={e => { if(e.key === 'Enter') adicionarPeca() }} placeholder="Buscar peça no estoque..." className="h-8 text-xs w-48 bg-white" />
-                                    <Button size="sm" onClick={adicionarPeca} className="h-8 px-2 bg-indigo-100 text-indigo-700 hover:bg-indigo-200"><Plus className="w-4 h-4"/></Button>
+                                    <Button type="button" size="sm" variant="outline" onClick={() => setBuscandoPeca(true)} className="h-8 text-xs w-48 justify-start bg-white text-slate-500 font-normal"><Search className="w-3 h-3 mr-1" /> Buscar peça no catálogo...</Button>
+                                    <Button size="sm" onClick={() => setBuscandoPeca(true)} className="h-8 px-2 bg-indigo-100 text-indigo-700 hover:bg-indigo-200" aria-label="Adicionar peça"><Plus className="w-4 h-4"/></Button>
                                 </div>
                             )}
                         </div>
