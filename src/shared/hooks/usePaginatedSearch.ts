@@ -64,6 +64,8 @@ export function usePaginatedSearch<T>({ queryKey, fetcher, enabled = true, debou
     erro: query.error as Error | null,
     paginaAnterior: () => setPagina((p) => Math.max(0, p - 1)),
     proximaPagina: () => setPagina((p) => Math.min(totalPaginas - 1, p + 1)),
+    /** Volta à primeira página (ex.: ao mudar filtros externos ao termo). */
+    primeiraPagina: () => setPagina(0),
     limpar: () => {
       setTermo("");
       setTermoAplicado("");
