@@ -13,3 +13,16 @@ export const DOMINIOS: Record<TipoDominio, { tabela: string; singular: string; p
   FAMILIA: { tabela: "log_familias", singular: "Família", plural: "Famílias" },
   PERFIL: { tabela: "log_perfis", singular: "Perfil", plural: "Perfis" },
 };
+
+/** Modelo de equipamento (log_modelos_equipamento) para compatibilidade. */
+export interface ModeloEquipamento {
+  id: string;
+  nome: string;
+  codigo: string | null;
+  marca_id: string | null;
+  marca_nome: string | null;
+}
+
+/** "Marca Modelo" para exibição. */
+export const rotuloModelo = (m: Pick<ModeloEquipamento, "nome" | "marca_nome">) =>
+  m.marca_nome ? `${m.marca_nome} ${m.nome}` : m.nome;

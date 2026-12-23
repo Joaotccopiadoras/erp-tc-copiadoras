@@ -111,22 +111,22 @@ export function InventarioDialog({ produto, onFechar }: Props) {
 
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl grid-cols-[minmax(0,1fr)] w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ClipboardCheck className="w-5 h-5 text-emerald-600" /> Inventário por local
           </DialogTitle>
-          <DialogDescription className="truncate">
+          <DialogDescription className="truncate pr-6">
             {produto?.sku ? `${produto.sku} · ` : ""}
             {produto?.nome}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200">
+        <div className="flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center bg-slate-50 p-3 rounded-lg border border-slate-200 min-w-0">
           <p className="text-xs text-slate-500 max-w-sm">
             Cada diferença vira um ajuste (+ ou −) no extrato do local; nada é sobrescrito.
           </p>
-          <div className="text-right">
+          <div className="sm:text-right shrink-0">
             <p className="text-2xl font-black text-slate-800">
               {formatarQtd(totalContado)} <span className="text-sm font-medium text-slate-500">{unidade}</span>
             </p>
@@ -136,7 +136,7 @@ export function InventarioDialog({ produto, onFechar }: Props) {
           </div>
         </div>
 
-        <div className="space-y-2 max-h-[45vh] overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-[45vh] overflow-y-auto pr-1 min-w-0">
           {saldos.isLoading || locais.isLoading ? (
             <p className="text-sm text-slate-500 flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" /> Carregando saldos...

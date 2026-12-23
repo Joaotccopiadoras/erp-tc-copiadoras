@@ -112,12 +112,12 @@ export function MovimentacaoManualDialog({ produto, onFechar }: Props) {
 
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg grid-cols-[minmax(0,1fr)] w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PackagePlus className="w-5 h-5 text-emerald-600" /> Movimentação manual
           </DialogTitle>
-          <DialogDescription className="truncate">
+          <DialogDescription className="truncate pr-6">
             {produto?.sku ? `${produto.sku} · ` : ""}
             {produto?.nome}
           </DialogDescription>
@@ -128,12 +128,12 @@ export function MovimentacaoManualDialog({ produto, onFechar }: Props) {
             <Loader2 className="w-4 h-4 animate-spin" /> Carregando locais...
           </p>
         ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+          <div className="space-y-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+              <div className="space-y-1.5 min-w-0">
                 <Label>Tipo</Label>
                 <Select value={tipo} onValueChange={(v) => setTipo(v as TipoManual)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="min-w-0 [&>span]:truncate">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -148,7 +148,7 @@ export function MovimentacaoManualDialog({ produto, onFechar }: Props) {
               <div className="space-y-1.5 min-w-0">
                 <Label>Local</Label>
                 <Select value={local} onValueChange={setLocal}>
-                  <SelectTrigger>
+                  <SelectTrigger className="min-w-0 [&>span]:truncate">
                     <SelectValue placeholder="Escolha o local" />
                   </SelectTrigger>
                   <SelectContent>
@@ -166,13 +166,13 @@ export function MovimentacaoManualDialog({ produto, onFechar }: Props) {
             </div>
             <p className="text-xs text-slate-500">{TIPOS.find((t) => t.valor === tipo)?.ajuda}</p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+              <div className="space-y-1.5 min-w-0">
                 <Label htmlFor="mov-qtd">Quantidade ({unidade})</Label>
                 <Input id="mov-qtd" inputMode="decimal" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} placeholder="0" />
               </div>
               {tipo === "ENTRADA" && (
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <Label htmlFor="mov-custo">Custo unitário (R$, opcional)</Label>
                   <Input id="mov-custo" inputMode="decimal" value={custo} onChange={(e) => setCusto(e.target.value)} placeholder="0,00" />
                 </div>

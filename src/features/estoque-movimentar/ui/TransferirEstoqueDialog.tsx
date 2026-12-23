@@ -96,12 +96,12 @@ export function TransferirEstoqueDialog({ produto, onFechar }: Props) {
 
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg grid-cols-[minmax(0,1fr)] w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="w-5 h-5 text-indigo-600" /> Transferir entre locais
           </DialogTitle>
-          <DialogDescription className="truncate">
+          <DialogDescription className="truncate pr-6">
             {produto?.sku ? `${produto.sku} · ` : ""}
             {produto?.nome}
           </DialogDescription>
@@ -116,12 +116,12 @@ export function TransferirEstoqueDialog({ produto, onFechar }: Props) {
             Nenhum local ativo tem saldo positivo deste produto para transferir.
           </p>
         ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-end">
+          <div className="space-y-4 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 items-end">
               <div className="space-y-1.5 min-w-0">
                 <Label>Origem</Label>
                 <Select value={origem} onValueChange={setOrigem}>
-                  <SelectTrigger>
+                  <SelectTrigger className="min-w-0 [&>span]:truncate">
                     <SelectValue placeholder="De onde sai" />
                   </SelectTrigger>
                   <SelectContent>
@@ -137,7 +137,7 @@ export function TransferirEstoqueDialog({ produto, onFechar }: Props) {
               <div className="space-y-1.5 min-w-0">
                 <Label>Destino</Label>
                 <Select value={destino} onValueChange={setDestino}>
-                  <SelectTrigger>
+                  <SelectTrigger className="min-w-0 [&>span]:truncate">
                     <SelectValue placeholder="Para onde vai" />
                   </SelectTrigger>
                   <SelectContent>
