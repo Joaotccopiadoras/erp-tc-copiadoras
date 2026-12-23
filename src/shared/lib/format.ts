@@ -9,7 +9,14 @@ export function formatarMoeda(valor: number | string | null | undefined): string
 /** DD/MM/AAAA */
 export function formatarData(valor: string | Date | null | undefined): string {
   if (!valor) return "—";
-  const d = valor instanceof Date ? valor : new Date(valor);
+  // "AAAA-MM-DD" (coluna date) é data local: new Date() leria como UTC e
+  // mostraria o dia anterior no fuso de Brasília.
+  const soData = typeof valor === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor) : null;
+  const d = soData
+    ? new Date(Number(soData[1]), Number(soData[2]) - 1, Number(soData[3]))
+    : valor instanceof Date
+      ? valor
+      : new Date(valor);
   if (Number.isNaN(d.getTime())) return "—";
   return d.toLocaleDateString("pt-BR");
 }
@@ -31,4 +38,10 @@ export function parseDecimalBR(valor: string | number | null | undefined): numbe
   const normalizado = texto.includes(",") ? texto.replace(/\./g, "").replace(",", ".") : texto;
   const n = parseFloat(normalizado);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** 1.234,5 (até 3 casas, sem zeros à direita) */
+export function formatarQuantidade(valor: number | string | null | undefined): string {
+  const n = typeof valor === "string" ? parseFloat(valor) : valor;
+  return (Number.isFinite(n as number) ? (n as number) : 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 }
