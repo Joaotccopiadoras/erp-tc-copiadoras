@@ -58,3 +58,25 @@ export function avisoSaldoNegativo(resultados: ResultadoMovimento[]): string | n
     .join(", ");
   return `Estoque negativo: ${itens}. Lance a NF de entrada para regularizar.`;
 }
+
+/** Um movimento pelo motor (fn_log_movimentar_estoque), numa transação no servidor. */
+export async function movimentarEstoque(mov: MovimentoEstoque): Promise<ResultadoMovimento> {
+  const { data, error } = await db.rpc("fn_log_movimentar_estoque", {
+    p_produto_id: mov.produto_id,
+    p_tipo: mov.tipo,
+    p_quantidade: mov.quantidade,
+    p_local_origem_id: mov.local_origem_id ?? null,
+    p_local_destino_id: mov.local_destino_id ?? null,
+    p_custo_unitario: mov.custo_unitario ?? null,
+    p_origem_modulo: mov.origem_modulo,
+    p_documento_ref: mov.documento_ref ?? null,
+    p_observacao: mov.observacao ?? null,
+    p_documento_id: mov.documento_id ?? null,
+    p_fornecedor_cliente: mov.fornecedor_cliente ?? null,
+    p_centro_custo: mov.centro_custo ?? null,
+    p_referencia: mov.referencia ?? null,
+    p_permitir_negativo: mov.permitir_negativo ?? false,
+  });
+  if (error) throw error;
+  return data as ResultadoMovimento;
+}

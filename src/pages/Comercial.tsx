@@ -7,6 +7,7 @@ import { Briefcase, ShoppingBag, FileText, Printer, CheckCircle2, Plus, Search, 
 import { supabase } from "@/shared/lib/supabase/client";
 import { mensagemErro } from "@/shared/lib/supabase/db";
 import { avisoSaldoNegativo, movimentarEstoqueLote, type MovimentoEstoque } from "@/features/estoque-movimentar";
+import { ProdutoSearchModal, type ProdutoCatalogo } from "@/entities/produto";
 
 /** Selo do documento de origem (ex.: orçamento gerado pelo Recondicionamento, OSR-000123). */
 function OrigemBadge({ documentoRef }: { documentoRef?: string | null }) {
@@ -34,7 +35,6 @@ export default function Comercial() {
   // ==========================================
   // ESTADOS: BANCO DE DADOS
   // ==========================================
-  const [produtosBD, setProdutosBD] = useState<any[]>([]);
   const [clientesBD, setClientesBD] = useState<any[]>([]);
   const [categoriaReceitaId, setCategoriaReceitaId] = useState("");
 
@@ -44,7 +44,7 @@ export default function Comercial() {
   const [clienteBusca, setClienteBusca] = useState("");
   const [clienteId, setClienteId] = useState<string | null>(null);
   
-  const [produtoBusca, setProdutoBusca] = useState("");
+  const [buscandoProduto, setBuscandoProduto] = useState(false);
   const [itensVenda, setItensVenda] = useState<ItemVenda[]>([]);
   
   const [desconto, setDesconto] = useState(0);
@@ -96,12 +96,10 @@ export default function Comercial() {
   }, [abaAtiva]);
 
   const fetchDadosBase = async () => {
-    const [prodRes, cliRes, catRes] = await Promise.all([
-      supabase.from('log_produtos').select('id, sku, nome, preco_venda, estoque_atual').order('nome'),
+    const [cliRes, catRes] = await Promise.all([
       supabase.from('log_clientes').select('id, razao_social, nome_fantasia, cnpj_cpf').order('nome_fantasia'),
       supabase.from('fin_categorias').select('id, nome').eq('tipo', 'Receita').limit(1).single()
     ]);
-    if (prodRes.data) setProdutosBD(prodRes.data);
     if (cliRes.data) setClientesBD(cliRes.data);
     if (catRes.data) setCategoriaReceitaId(catRes.data.id);
   };
@@ -112,10 +110,8 @@ export default function Comercial() {
   };
 
   // --- LÓGICA DO CARRINHO (PDV) ---
-  const adicionarItem = () => {
-    if (!produtoBusca) return;
-    const prod = produtosBD.find(p => p.nome === produtoBusca || `${p.sku || 'S/N'} - ${p.nome}` === produtoBusca);
-    if (!prod) return alert("Produto não encontrado.");
+  // Produto escolhido no modal do catálogo (busca paginada no servidor)
+  const adicionarItem = (prod: ProdutoCatalogo) => {
 
     const itemExistente = itensVenda.find(i => i.produtoId === prod.id);
     if (itemExistente) {
@@ -128,10 +124,9 @@ export default function Comercial() {
         nome: prod.nome,
         quantidade: 1,
         precoUnitario: prod.preco_venda || 0, 
-        estoqueAtual: prod.estoque_atual || 0
+        estoqueAtual: prod.saldo_disponivel_total
       }]);
     }
-    setProdutoBusca("");
   };
 
   const atualizarItem = (id: string, campo: keyof ItemVenda, valor: number) => {
@@ -300,7 +295,13 @@ export default function Comercial() {
       `}} />
 
       <div className="space-y-6 max-w-6xl mx-auto mb-12 print:max-w-none print:w-full print:m-0 print:p-0 print:space-y-0">
-        <datalist id="lista-produtos-venda">{produtosBD.map((p) => <option key={p.id} value={`${p.sku || 'S/N'} - ${p.nome}`} />)}</datalist>
+        <ProdutoSearchModal
+          isOpen={buscandoProduto}
+          onClose={() => setBuscandoProduto(false)}
+          onSelect={adicionarItem}
+          titulo="Adicionar produto ao pedido"
+          avisoSemSaldo
+        />
         <datalist id="lista-clientes">{clientesBD.map((c) => <option key={c.id} value={c.nome_fantasia || c.razao_social} />)}</datalist>
 
         {/* CABEÇALHO E ABAS */}
@@ -331,8 +332,8 @@ export default function Comercial() {
                   <div className="flex-1 space-y-1.5 w-full">
                     <label className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1"><Search className="w-3 h-3"/> Buscar Produto</label>
                     <div className="flex gap-2">
-                        <Input list="lista-produtos-venda" value={produtoBusca} onChange={e => setProdutoBusca(e.target.value)} onKeyDown={e => { if(e.key === 'Enter') adicionarItem() }} placeholder="SKU ou Nome..." className="bg-white border-indigo-200 text-base" />
-                        <Button onClick={adicionarItem} className="bg-indigo-600 hover:bg-indigo-700 shrink-0 px-3"><Plus className="w-4 h-4"/></Button>
+                        <Button type="button" variant="outline" onClick={() => setBuscandoProduto(true)} className="flex-1 justify-start bg-white border-indigo-200 text-slate-500 font-normal text-base"><Search className="w-4 h-4 mr-2" /> SKU, nome, código alternativo ou modelo...</Button>
+                        <Button onClick={() => setBuscandoProduto(true)} className="bg-indigo-600 hover:bg-indigo-700 shrink-0 px-3" aria-label="Adicionar produto"><Plus className="w-4 h-4"/></Button>
                     </div>
                   </div>
               </div>

@@ -1,57 +1,59 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileText, MapPin, X, Activity, Database, Loader2, Search, ChevronLeft, ChevronRight } from "lucide-react";
-import { Input } from "@/shared/components/ui/input";
+import { Activity, ChevronLeft, ChevronRight, FileText, Loader2, MapPin, Search, UserRound } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
+import { Input } from "@/shared/components/ui/input";
 import { usePaginatedSearch } from "@/shared/hooks/usePaginatedSearch";
+import { formatarDataHora } from "@/shared/lib/format";
 import { mensagemErro } from "@/shared/lib/supabase/db";
-import {
-  buscarMovimentacoesProduto,
-  listarSaldosProduto,
-  rotuloOrigemMovimentacao,
-  rotuloTipoMovimentacao,
-} from "@/entities/estoque";
+import { buscarMovimentacoesProduto, listarSaldosProduto } from "../api/estoqueApi";
+import { rotuloOrigemMovimentacao, rotuloTipoMovimentacao } from "../model/types";
 
-interface ModalExtratoProps {
-  produto: { id: string; sku: string | null; nome: string };
-  onClose: () => void;
+interface Props {
+  produto: { id: string; sku: string | null; nome: string } | null;
+  onFechar: () => void;
 }
 
 const fmt = (v: number | null | undefined) => Number(v ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
-/** Ficha do produto: saldo por local e extrato do ledger (15 por página, busca no servidor). */
-export default function ModalExtrato({ produto, onClose }: ModalExtratoProps) {
+/** Saldo por local e extrato do ledger do produto (15 por página, busca no servidor). */
+export function ExtratoProdutoDialog({ produto, onFechar }: Props) {
+  const aberto = produto !== null;
   const saldos = useQuery({
-    queryKey: ["estoque", "saldos", produto.id],
-    queryFn: () => listarSaldosProduto(produto.id),
+    queryKey: ["estoque", "saldos", produto?.id],
+    queryFn: () => listarSaldosProduto(produto!.id),
+    enabled: aberto,
   });
   const extrato = usePaginatedSearch({
-    queryKey: ["estoque", "extrato", produto.id],
-    fetcher: buscarMovimentacoesProduto(produto.id),
+    queryKey: ["estoque", "extrato", produto?.id],
+    fetcher: buscarMovimentacoesProduto(produto?.id ?? ""),
+    enabled: aberto,
   });
   // Saldo negativo (venda/OST antes da NF) também aparece, em vermelho
   const comSaldo = (saldos.data ?? []).filter((s) => s.quantidade_disponivel !== 0 || s.quantidade_reservada > 0);
 
-  return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-lg w-full max-w-4xl overflow-hidden flex flex-col h-[90vh]">
-        <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-indigo-50 shrink-0">
-          <div>
-            <h2 className="text-xl font-black text-indigo-900 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-indigo-600" /> Ficha do Produto
-            </h2>
-            <p className="text-xs text-indigo-700 font-bold mt-1 uppercase tracking-widest">
-              {produto.sku} - {produto.nome}
-            </p>
-          </div>
-          <button onClick={onClose} className="p-2 text-indigo-600 hover:bg-indigo-100 rounded-full" aria-label="Fechar">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+  const fechar = () => {
+    extrato.limpar();
+    onFechar();
+  };
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          <div className="space-y-3">
+  return (
+    <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
+      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col overflow-hidden p-0 gap-0">
+        <DialogHeader className="p-5 border-b border-slate-100 bg-indigo-50 text-left">
+          <DialogTitle className="flex items-center gap-2 text-indigo-900">
+            <FileText className="w-5 h-5 text-indigo-600" /> Extrato do produto
+          </DialogTitle>
+          <DialogDescription className="text-indigo-700 font-semibold truncate">
+            {produto?.sku ? `${produto.sku} · ` : ""}
+            {produto?.nome}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+          <section className="space-y-3">
             <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-              <MapPin className="w-4 h-4" /> Onde está guardado? (Saldo por local)
+              <MapPin className="w-4 h-4" /> Saldo por local
             </h3>
             <div className="flex gap-3 flex-wrap">
               {saldos.isLoading ? (
@@ -66,7 +68,7 @@ export default function ModalExtrato({ produto, onClose }: ModalExtratoProps) {
                 comSaldo.map((s) => (
                   <div
                     key={s.local_id}
-                    className="bg-white border border-slate-200 shadow-sm rounded-lg px-4 py-3 flex flex-col items-center justify-center min-w-[120px]"
+                    className="bg-white border border-slate-200 shadow-sm rounded-lg px-4 py-3 flex flex-col items-center min-w-[120px]"
                   >
                     <span
                       className={`text-2xl font-black ${s.quantidade_disponivel < 0 ? "text-red-600" : "text-emerald-600"}`}
@@ -78,16 +80,19 @@ export default function ModalExtrato({ produto, onClose }: ModalExtratoProps) {
                       {s.local_nome}
                       {!s.ativo && " (inativo)"}
                     </span>
+                    {s.quantidade_reservada > 0 && (
+                      <span className="text-[10px] text-amber-700 mt-0.5">{fmt(s.quantidade_reservada)} reservado</span>
+                    )}
                   </div>
                 ))
               )}
             </div>
-          </div>
+          </section>
 
-          <div className="space-y-3 pt-6 border-t border-slate-100">
+          <section className="space-y-3 pt-5 border-t border-slate-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                <Activity className="w-4 h-4" /> Extrato de Movimentações (Auditoria)
+                <Activity className="w-4 h-4" /> Movimentações
               </h3>
               <div className="relative w-full sm:w-72">
                 <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-400" />
@@ -133,27 +138,29 @@ export default function ModalExtrato({ produto, onClose }: ModalExtratoProps) {
                     extrato.rows.map((mov) => {
                       const entrada = mov.sentido > 0;
                       return (
-                        <tr key={mov.id} className="hover:bg-slate-50 transition-colors">
+                        <tr key={mov.id} className="hover:bg-slate-50">
                           <td className="p-3">
-                            <p className="font-bold text-slate-800">
-                              {new Date(mov.data_movimentacao).toLocaleDateString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                            </p>
+                            <p className="font-semibold text-slate-800 whitespace-nowrap">{formatarDataHora(mov.data_movimentacao)}</p>
                             <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
-                              <Database className="w-3 h-3" /> {mov.usuario_nome || "Sistema"}
+                              <UserRound className="w-3 h-3" /> {mov.usuario_nome || "Sistema"}
                             </p>
                           </td>
                           <td className="p-3">
-                            <p className="font-semibold text-slate-700 text-sm">
+                            <p className="font-semibold text-slate-700">
                               {mov.fornecedor_cliente || rotuloOrigemMovimentacao(mov.origem_modulo)}
                             </p>
                             <p className="text-[10px] text-slate-500 mt-0.5 bg-slate-100 inline-block px-1.5 rounded">
-                              {rotuloOrigemMovimentacao(mov.origem_modulo)} · C.C: {mov.centro_custo || "Geral"}
+                              {rotuloOrigemMovimentacao(mov.origem_modulo)} · C.C.: {mov.centro_custo || "Geral"}
                             </p>
+                            {mov.observacao && <p className="text-[11px] text-slate-500 mt-1 max-w-xs">{mov.observacao}</p>}
                           </td>
                           <td className="p-3">
                             <span className="text-xs font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                              {mov.documento || "Sem Ref"}
+                              {mov.documento || "Sem ref."}
                             </span>
+                            {mov.documento_ref && mov.documento_ref !== mov.documento && (
+                              <p className="text-[10px] text-slate-500 mt-1">Ref.: {mov.documento_ref}</p>
+                            )}
                             <p className="text-[10px] text-slate-500 mt-1">{mov.local?.nome ?? "Sem local"}</p>
                           </td>
                           <td className="p-3 text-right">
@@ -163,7 +170,14 @@ export default function ModalExtrato({ produto, onClose }: ModalExtratoProps) {
                             </p>
                             <p className="text-[9px] font-bold text-slate-400 uppercase">
                               {rotuloTipoMovimentacao(mov.tipo)}
-                              {mov.saldo_local_posterior != null && ` · saldo ${fmt(mov.saldo_local_posterior)}`}
+                              {mov.saldo_local_posterior != null && (
+                                <>
+                                  {" · saldo "}
+                                  <span className={mov.saldo_local_posterior < 0 ? "text-red-600" : undefined}>
+                                    {fmt(mov.saldo_local_posterior)}
+                                  </span>
+                                </>
+                              )}
                             </p>
                           </td>
                         </tr>
@@ -179,12 +193,7 @@ export default function ModalExtrato({ produto, onClose }: ModalExtratoProps) {
                 {extrato.total} movimentação(ões) · Página {extrato.pagina + 1} de {extrato.totalPaginas}
               </span>
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={extrato.paginaAnterior}
-                  disabled={extrato.pagina === 0 || extrato.carregando}
-                >
+                <Button variant="outline" size="sm" onClick={extrato.paginaAnterior} disabled={extrato.pagina === 0 || extrato.carregando}>
                   <ChevronLeft className="w-4 h-4" /> Anterior
                 </Button>
                 <Button
@@ -197,9 +206,9 @@ export default function ModalExtrato({ produto, onClose }: ModalExtratoProps) {
                 </Button>
               </div>
             </div>
-          </div>
+          </section>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
