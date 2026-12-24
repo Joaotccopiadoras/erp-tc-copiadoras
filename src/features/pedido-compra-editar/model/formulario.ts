@@ -1,4 +1,4 @@
-import { parseDecimalBR } from "@/shared/lib/format";
+import { paraCampoDecimal, parseDecimalBR } from "@/shared/lib/format";
 import type { PayloadPedidoCompra, PedidoCompraDetalhe } from "@/entities/pedido-compra";
 
 export interface ItemFormulario {
@@ -21,8 +21,7 @@ export interface FormularioPedido {
   itens: ItemFormulario[];
 }
 
-/** Número para o campo de texto (vírgula decimal, até 4 casas; 0 = vazio). */
-export const paraCampo = (v: number) => (v ? String(Math.round(v * 10000) / 10000).replace(".", ",") : "");
+export const paraCampo = paraCampoDecimal;
 
 export function formularioInicial(pedido: PedidoCompraDetalhe | null): FormularioPedido {
   if (!pedido) {

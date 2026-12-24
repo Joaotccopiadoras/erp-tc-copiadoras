@@ -27,6 +27,23 @@ export const buscarFornecedoresPaginado: BuscaPaginada<FornecedorResumo> = async
   return { rows: (data ?? []) as FornecedorResumo[], total: count ?? 0 };
 };
 
+/** Fornecedor pelo CNPJ/CPF (só dígitos ou formatado), ex.: emitente do XML da NF-e. */
+export async function buscarFornecedorPorDocumento(documento: string): Promise<FornecedorResumo | null> {
+  const digitos = documento.replace(/\D/g, "");
+  if (digitos.length < 11) return null;
+  const formatado =
+    digitos.length === 14
+      ? digitos.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")
+      : digitos.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+  const { data, error } = await db
+    .from("log_fornecedores")
+    .select(COLUNAS)
+    .in("cnpj_cpf", [digitos, formatado])
+    .limit(1);
+  if (error) throw error;
+  return ((data ?? [])[0] as FornecedorResumo | undefined) ?? null;
+}
+
 /** Cadastro rápido (dados completos continuam na tela de Fornecedores). */
 export async function criarFornecedorRapido(novo: NovoFornecedor): Promise<FornecedorResumo> {
   const razao = novo.razao_social.trim();

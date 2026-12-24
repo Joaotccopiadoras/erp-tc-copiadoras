@@ -70,6 +70,8 @@ export interface PedidoCompraDetalhe extends Omit<PedidoCompraResumo, "qtd_itens
 
 export interface FiltrosPedidoCompra {
   status?: StatusPedidoCompra | null;
+  /** Vários status (ex.: ENVIADO e RECEBIDO_PARCIAL para receber NF). */
+  statusEm?: StatusPedidoCompra[] | null;
   fornecedorId?: string | null;
   /** AAAA-MM-DD (data do pedido) */
   de?: string | null;
