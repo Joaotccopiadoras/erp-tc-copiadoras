@@ -45,3 +45,8 @@ export function formatarQuantidade(valor: number | string | null | undefined): s
   const n = typeof valor === "string" ? parseFloat(valor) : valor;
   return (Number.isFinite(n as number) ? (n as number) : 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 }
+
+/** Número para campo de texto: vírgula decimal, até 4 casas, 0 vira vazio ("12,5"). */
+export function paraCampoDecimal(valor: number | null | undefined): string {
+  return valor ? String(Math.round(valor * 10000) / 10000).replace(".", ",") : "";
+}

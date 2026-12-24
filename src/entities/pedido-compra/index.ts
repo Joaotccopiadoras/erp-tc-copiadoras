@@ -18,3 +18,4 @@ export {
 export { buscarPedidosCompra, carregarPedidoCompra, executarAcaoPedidoCompra, salvarPedidoCompra } from "./api/pedidoCompraApi";
 export { StatusPedidoBadge } from "./ui/StatusPedidoBadge";
 export { ProgressoRecebimento } from "./ui/ProgressoRecebimento";
+export { PedidoCompraSearchModal } from "./ui/PedidoCompraSearchModal";

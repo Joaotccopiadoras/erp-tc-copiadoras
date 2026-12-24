@@ -41,6 +41,7 @@ export function buscarPedidosCompra(filtros: FiltrosPedidoCompra = {}): BuscaPag
       .range(from, to);
 
     if (filtros.status) q = q.eq("status", filtros.status);
+    if (filtros.statusEm?.length) q = q.in("status", filtros.statusEm);
     if (filtros.fornecedorId) q = q.eq("fornecedor_id", filtros.fornecedorId);
     if (filtros.de) q = q.gte("data_pedido", filtros.de);
     if (filtros.ate) q = q.lte("data_pedido", filtros.ate);

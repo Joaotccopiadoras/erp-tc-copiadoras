@@ -31,7 +31,7 @@ const Comissoes = lazy(() => import("@/pages/Comissoes"));
 const GestaoPatrimonio = lazy(() => import("@/pages/GestaoPatrimonio"));
 const Financeiro = lazy(() => import("@/pages/Financeiro"));
 const Logistica = lazy(() => import("@/pages/logistica"));
-const EntradasProdutos = lazy(() => import("@/pages/EntradasProdutos"));
+const EntradasProdutos = lazy(() => import("@/pages/entradas"));
 const Compras = lazy(() => import("@/pages/compras"));
 const Requisicoes = lazy(() => import("@/pages/Requisicoes"));
 const Comercial = lazy(() => import("@/pages/Comercial"));
